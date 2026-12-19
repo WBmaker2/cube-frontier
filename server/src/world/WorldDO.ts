@@ -29,6 +29,13 @@ export class WorldDO extends DurableObject<Env> {
     this.persist.migrate();
     // Sockets surviving an eviction have no in-memory session: ask clients to reconnect.
     for (const ws of ctx.getWebSockets()) { try { ws.close(1012, 'restart'); } catch { /* ignore */ } }
+    // A fresh object has nobody inside: correct a count the lobby may still hold from before a deploy.
+    const id = this.persist.meta('id');
+    if (id) {
+      this.lobbyCalls++;
+      const lobby = env.LOBBY.get(env.LOBBY.idFromName('lobby')) as any;
+      ctx.waitUntil(Promise.resolve(lobby.presence(id, 0)).catch(() => {}));
+    }
   }
 
   private getCore(): WorldCore | null {
@@ -79,7 +86,13 @@ export class WorldDO extends DurableObject<Env> {
     switch (b.action) {
       case 'kickAll': if (core) for (const id of [...core.players.keys()]) core.kick(id, b.arg ?? 'LOCKED'); break;
       case 'kickPlayer': if (core) for (const [id, p] of core.players) if (p.key === b.arg) core.kick(id, 'KICKED'); break;
-      case 'wipe': if (core) for (const id of [...core.players.keys()]) core.kick(id, 'ARCHIVED'); await this.ctx.storage.deleteAll(); this.core = null; break;
+      case 'wipe':
+        if (core) for (const id of [...core.players.keys()]) core.kick(id, 'ARCHIVED');
+        if (this.timer) { clearInterval(this.timer); this.timer = null; }
+        await this.ctx.storage.deleteAll();
+        this.core = null; this.systems = null;
+        this.persist.migrate(); // tables exist again for any later request
+        break;
       case 'chatOff': this.persist.setMeta('chatOff', b.arg === '1' ? '1' : '0'); break;
       case 'mute': if (core) { const m = JSON.parse(b.arg ?? '{}') as { key: string; until: number }; for (const p of core.players.values()) if (p.key === m.key) { p.mutedUntil = m.until; core.send(p, { t: S.Chat, from: '', text: '관리자가 잠시 채팅을 막았어요.', system: true }); } } break;
       case 'warn': if (core) for (const p of core.players.values()) if (p.key === b.arg) core.send(p, { t: S.Chat, from: '', text: '관리자 경고: 친구들에게 친절하게 말해 주세요. 계속되면 채팅이 막힐 수 있어요.', system: true }); break;

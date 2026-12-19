@@ -16,7 +16,7 @@ export const ERROR_TEXT: Record<string, string> = {
   WORLD_FULL: '월드가 가득 찼어요 (최대 15명). 잠시 뒤에 다시 들어와 주세요.', BANNED: '이 계정은 이용이 제한되었어요.', MAINTENANCE: '지금은 점검 중이에요.',
   NOT_MEMBER: '이 월드의 멤버가 아니에요.', TARGET_GONE: '그 친구가 지금 월드에 없어서 신고할 수 없어요.',
   QUOTA: '이번 기간의 플레이 시간을 다 썼어요. 관리자에게 문의하세요.', ARCHIVED: '오래 쓰지 않아 보관된 월드예요.', LOCKED: '관리자가 잠근 월드예요.', KICKED: '월드에서 내보내졌어요.',
-  RATE_LIMIT: '시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.', TOO_LARGE: '보낸 내용이 너무 길어요.', BAD_JSON: '요청 형식이 맞지 않아요.', NAME: '월드 이름을 입력해 주세요.', NETWORK: '서버에 연결할 수 없어요.',
+  RATE_LIMIT: '시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.', TOO_LARGE: '보낸 내용이 너무 길어요.', CREATE_FAILED: '월드를 만들지 못했어요. 잠시 뒤에 다시 해 주세요.', BAD_JSON: '요청 형식이 맞지 않아요.', NAME: '월드 이름을 입력해 주세요.', NETWORK: '서버에 연결할 수 없어요.',
 };
 export const errorText = (c: string) => ERROR_TEXT[c] ?? `문제가 생겼어요 (${c})`;
 

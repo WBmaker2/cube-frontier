@@ -30,6 +30,7 @@ function lobbyApi(core: LobbyCore) {
     listWorlds: async (t: string) => { const p = await core.auth(t); return p ? core.listWorlds(p) : { error: 'BAD_TOKEN' }; },
     joinByInvite: async (t: string, c: string) => { const p = await core.auth(t); return p ? core.joinByInvite(p, c) : { error: 'BAD_TOKEN' }; },
     authorizeWs: async (t: string, w: string) => { const p = await core.auth(t); if (!p) return { ok: false, code: 'BAD_TOKEN' }; const r = core.authorizeJoin(p, w); return r.ok ? { ...r, playerId: p.id, nickname: p.nickname } : r; },
+    discardWorld: async (id: string) => core.removeWorld(id),
     usageGate: async () => 'ok',
     record: async (n: number) => { recorded.push(n); },
   };
@@ -122,4 +123,14 @@ test('usage counts every Durable Object call an API request makes, plus the reco
   await handleRequest(get(`/ws/${w.worldId}?token=${p.token}`, undefined, { Upgrade: 'websocket' }), e);
   // usageGate + authorizeWs + world /ws + record
   expect(recorded).toEqual([4]);
+});
+
+test('if the world object fails to start, the new world is removed from the list', async () => {
+  const { e } = env();
+  e.WORLD.get = () => ({ fetch: async () => new Response('boom', { status: 500 }) });
+  const p = await (await handleRequest(post('/api/players', { nickname: '바위토끼' }), e)).json() as any;
+  const r = await handleRequest(post('/api/worlds', { name: '마을', mode: 'survival' }, p.token), e);
+  expect(((await r.json()) as any).error).toBe('CREATE_FAILED');
+  const list = await (await handleRequest(get('/api/worlds', p.token), e)).json() as any;
+  expect(list.worlds).toEqual([]);
 });

@@ -56,6 +56,7 @@ export class LobbyDO extends DurableObject<Env> {
   }
   presence(worldId: string, online: number) { this.core.presence(worldId, online); }
   resetInvite(worldId: string) { return this.core.resetInvite(worldId); }
+  discardWorld(worldId: string) { this.core.removeWorld(worldId); }
   banFromWorld(worldId: string, playerId: string) { this.core.banFromWorld(worldId, playerId); }
   async createReport(token: string, worldId: string, ctx: { targetKey: string; lines: { at: number; from: string; text: string }[] }, reason: string) {
     const p = await this.core.auth(token);

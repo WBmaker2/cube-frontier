@@ -117,6 +117,13 @@ export class LobbyCore {
     return { ok: true, isOwner: w.owner === p.id };
   }
 
+  /** Removes a world row and its memberships (used when the world object could not be started). */
+  removeWorld(worldId: string) {
+    this.sql.exec('DELETE FROM members WHERE world = ?', worldId);
+    this.sql.exec('DELETE FROM world_bans WHERE world = ?', worldId);
+    this.sql.exec('DELETE FROM worlds WHERE id = ?', worldId);
+  }
+
   resetInvite(worldId: string): string {
     const code = this.newInvite();
     this.sql.exec('UPDATE worlds SET invite = ? WHERE id = ?', code, worldId);

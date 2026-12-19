@@ -31,6 +31,7 @@ export type LobbyApi = {
   joinByInvite(token: string, code: string): Promise<any>;
   authorizeWs(token: string, worldId: string): Promise<{ ok: true; isOwner: boolean; playerId: string; nickname: string; mutedUntil?: number } | { ok: false; code: string }>;
   createReport(token: string, worldId: string, ctx: { targetKey: string; targetName: string; lines: { at: number; from: string; text: string }[] }, reason: string): Promise<any>;
+  discardWorld(worldId: string): Promise<void>;
   usageGate(): Promise<'ok' | 'warn' | 'block'>;
   record(requests: number): Promise<void>;
 };
@@ -53,7 +54,7 @@ async function body(req: Request): Promise<any> {
   try { return JSON.parse(text || '{}'); } catch { throw new ApiError(400, 'BAD_JSON'); }
 }
 
-const errStatus = (e: string) => (e === 'BAD_TOKEN' ? 401 : e.startsWith('LIMIT') || e === 'BANNED' || e === 'NOT_MEMBER' ? 403 : e === 'NOT_FOUND' ? 404 : e === 'RATE_LIMIT' ? 429 : 400);
+const errStatus = (e: string) => (e === 'CREATE_FAILED' ? 503 : e === 'BAD_TOKEN' ? 401 : e.startsWith('LIMIT') || e === 'BANNED' || e === 'NOT_MEMBER' ? 403 : e === 'NOT_FOUND' ? 404 : e === 'RATE_LIMIT' ? 429 : 400);
 
 export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers): Promise<Response | null> {
   const p = url.pathname;
@@ -97,8 +98,10 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
         out = await lobby.createWorld(tok, String(b.name ?? ''), b.mode === 'creative' ? 'creative' : 'survival');
         if (out.worldId) {
           const me: any = await lobby.me(tok);
-          await world(out.worldId).fetch(new Request('https://world/init', { method: 'POST', body: JSON.stringify({ id: out.worldId, seed: out.seed, owner: me.id, name: String(b.name ?? '').trim().slice(0, 24), mode: b.mode === 'creative' ? 'creative' : 'survival' }) }));
+          const init = await world(out.worldId).fetch(new Request('https://world/init', { method: 'POST', body: JSON.stringify({ id: out.worldId, seed: out.seed, owner: me.id, name: String(b.name ?? '').trim().slice(0, 24), mode: b.mode === 'creative' ? 'creative' : 'survival' }) }));
           delete out.seed;
+          // A lobby row without a started world could never be joined: undo it.
+          if (!init.ok) { await lobby.discardWorld(out.worldId); out = { error: 'CREATE_FAILED' }; }
         }
       } else if (p === '/api/worlds/join' && req.method === 'POST') out = await lobby.joinByInvite(tok, String((await body(req)).inviteCode ?? ''));
       else if (p === '/api/reports' && req.method === 'POST') {
