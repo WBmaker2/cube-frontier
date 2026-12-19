@@ -4,6 +4,7 @@ import { WorldCore, type GameMode } from './WorldCore';
 import { SqlPersist } from './persistence';
 import type { Conn } from './session';
 import { installGameplay } from './gameplay';
+import { S } from '../../../shared/src/protocol';
 import { purgeChatLog, CHAT_KEEP_MS } from './chatSystem';
 
 const USAGE_REPORT_MS = 60_000;
@@ -78,6 +79,8 @@ export class WorldDO extends DurableObject<Env> {
       case 'kickPlayer': if (core) for (const [id, p] of core.players) if (p.key === b.arg) core.kick(id, 'KICKED'); break;
       case 'wipe': if (core) for (const id of [...core.players.keys()]) core.kick(id, 'ARCHIVED'); await this.ctx.storage.deleteAll(); this.core = null; break;
       case 'chatOff': this.persist.setMeta('chatOff', b.arg === '1' ? '1' : '0'); break;
+      case 'mute': if (core) { const m = JSON.parse(b.arg ?? '{}') as { key: string; until: number }; for (const p of core.players.values()) if (p.key === m.key) { p.mutedUntil = m.until; core.send(p, { t: S.Chat, from: '', text: '관리자가 잠시 채팅을 막았어요.', system: true }); } } break;
+      case 'warn': if (core) for (const p of core.players.values()) if (p.key === b.arg) core.send(p, { t: S.Chat, from: '', text: '관리자 경고: 친구들에게 친절하게 말해 주세요. 계속되면 채팅이 막힐 수 있어요.', system: true }); break;
     }
     return Response.json({ ok: true });
   }

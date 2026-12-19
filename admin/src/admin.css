@@ -1,0 +1,22 @@
+:root{--ink:#e8f1ef;--panel:#12292e;--teal:#2ba69a;--amber:#f2b84b;--bad:#ff9a7a}
+body{margin:0;font-family:system-ui,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:#0b1d22;color:var(--ink)}
+nav{display:flex;gap:6px;padding:10px 14px;background:var(--panel);border-bottom:1px solid rgba(242,184,75,.3);flex-wrap:wrap}
+nav button.on{background:var(--teal)}nav .out{margin-left:auto}
+main{padding:16px 18px;max-width:1200px}
+button{background:#1d3e44;color:var(--ink);border:1px solid rgba(232,241,239,.2);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:14px}
+button:hover{border-color:var(--amber)}button.danger{border-color:var(--bad);color:var(--bad)}
+.field{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:8px 10px;border-radius:8px;border:1px solid rgba(232,241,239,.25);background:rgba(0,0,0,.25);color:var(--ink);font-size:14px}
+.field.inline{display:inline-block;width:auto;margin:0 6px 0 0}
+.card,.login{background:var(--panel);border-radius:14px;padding:20px 24px;max-width:420px}
+.login{margin:12vh auto}.login h1{color:var(--amber);font-size:22px}
+.err{color:var(--bad);min-height:1em}.msg{color:#9fe3c4;min-height:1.2em;margin:6px 0}.note{opacity:.7;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.stat{background:var(--panel);border-radius:12px;padding:12px 14px}.stat .num{font-size:26px;font-weight:800;color:var(--amber)}
+.stat.warn .num{color:#ffd27a}.stat.block .num{color:var(--bad)}
+.banner{padding:8px 12px;border-radius:8px;background:#4a3a12}.banner.block{background:#4a1a12}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 8px;border-bottom:1px solid rgba(232,241,239,.12);text-align:left}
+.acts{display:flex;gap:4px;flex-wrap:wrap}.bar{display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.report{background:var(--panel);border-radius:10px;padding:10px 12px;margin:8px 0}.rhead{font-weight:700;margin-bottom:4px}
+.lines{font-family:ui-monospace,monospace;font-size:12px;max-height:300px;overflow:auto;background:rgba(0,0,0,.25);padding:6px;border-radius:6px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+.settings{max-width:520px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}.row span{min-width:200px}

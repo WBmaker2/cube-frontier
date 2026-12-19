@@ -3,6 +3,8 @@ import type { Env } from '../env';
 import { LobbyCore } from './LobbyCore';
 import { Usage, DEFAULT_USAGE_CFG, type UsageCfg } from './usage';
 import { Reports } from './reports';
+import { AdminAuth } from '../admin/auth';
+import { AdminService } from '../admin/routes';
 
 const REPORT_LIMIT = 5, REPORT_WINDOW = 3600_000, DAY_MS = 24 * 3600_000;
 
@@ -14,6 +16,7 @@ export class LobbyDO extends DurableObject<Env> {
   private recoverTries = new Map<string, { n: number; until: number }>();
   usage: Usage;
   reports: Reports;
+  adminSvc: AdminService;
   private reportTries = new Map<string, number[]>();
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -21,7 +24,14 @@ export class LobbyDO extends DurableObject<Env> {
     this.core.migrate();
     this.reports = new Reports(ctx.storage.sql as any); this.reports.migrate();
     void ctx.storage.getAlarm().then((a) => { if (a == null) return ctx.storage.setAlarm(Date.now() + DAY_MS); });
+    const auth = new AdminAuth(ctx.storage.sql as any); auth.migrate();
     this.usage = new Usage({ load: () => this.core.setting('usage') || null, save: (v) => this.core.setSetting('usage', v) });
+    this.adminSvc = new AdminService({
+      lobby: this.core, reports: this.reports, usage: this.usage, auth, usageCfg: () => this.usageCfg(), now: () => Date.now(),
+      passwordHash: () => env.ADMIN_PASSWORD_HASH,
+      world: (id, path, body) => env.WORLD.get(env.WORLD.idFromName(id)).fetch(new Request('https://world' + path, body ? { method: 'POST', body: JSON.stringify(body) } : {})),
+    });
+    this.adminSvc.migrate();
   }
 
   createPlayer(nickname: string) { return this.core.createPlayer(nickname); }
@@ -56,7 +66,8 @@ export class LobbyDO extends DurableObject<Env> {
     return { id };
   }
   /** Daily: delete report chat lines older than 7 days (design §7.2). */
-  async alarm() { this.reports.purge(); await this.ctx.storage.setAlarm(Date.now() + DAY_MS); }
+  async alarm() { this.reports.purge(); this.adminSvc.archiveStale(); await this.ctx.storage.setAlarm(Date.now() + DAY_MS); }
+  admin(method: string, path: string, query: string, body: unknown, token: string, ip: string) { return this.adminSvc.handle(method, path, new URLSearchParams(query), body, token, ip); }
   playerInfo(id: string) { return this.core.player(id); }
   bannedWords() { return this.core.bannedWords(); }
   chatEnabled() { return this.core.setting('chatEnabled') === '1'; }
