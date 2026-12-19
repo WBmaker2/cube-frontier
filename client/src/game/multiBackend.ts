@@ -6,7 +6,7 @@ import { toSub, subKey } from '@shared/coords';
 import type { Game, GameBackend } from './game';
 import type { Action } from '../player/input';
 import { NetClient } from '../net/netClient';
-import { RemotePlayers } from '../render/entities';
+import { RemotePlayers, RemoteMobs } from '../render/entities';
 import { timeOfDay, MOVE_SPRINT } from '@shared/survival';
 import { ITEMS } from '@shared/items';
 
@@ -19,6 +19,7 @@ export class MultiBackend implements GameBackend {
   stats = { hp: 10, stamina: 10 };
   creative = false; pvp = false; isOwner = false;
   readonly remotes = new RemotePlayers();
+  readonly mobs = new RemoteMobs();
   private deltas = new Map<string, SubDelta>();
   private clock = { serverNow: 0, at: 0, epoch: 0 };
   listeners: { inv?: () => void; stats?: () => void; chat?: (from: string, text: string, system: boolean) => void; error?: (code: string) => void; status?: (s: string) => void } = {};
@@ -41,6 +42,7 @@ export class MultiBackend implements GameBackend {
       this.game?.world.store.set(m.x, m.y, m.z, m.block as Block);
     });
     net.on(S.Players, (m) => { const now = performance.now(); for (const p of m.list) this.remotes.push(now, p.id, p); });
+    net.on(S.Mobs, (m) => this.mobs.push(performance.now(), m.list));
     net.on(S.PlayerInfo, (m) => this.remotes.setInfo(m.id, m.name, m.left));
     net.on(S.Time, (m) => this.setClock(m.now, m.epoch));
     net.on(S.Inv, (m) => { this.inventory = m.slots; this.listeners.inv?.(); });
@@ -97,8 +99,22 @@ export class MultiBackend implements GameBackend {
     const flags = (game.player.fly ? 4 : 0) | (game.player.body.onGround ? 2 : 0) | (game.player.sprinting ? MOVE_SPRINT : 0);
     this.net.sendMove({ x: p[0], y: p[1], z: p[2], yaw: game.input.yaw, pitch: game.input.pitch, flags });
     this.remotes.update(performance.now());
+    this.mobs.update(performance.now(), [p[0], p[1], p[2]]);
   }
 
-  attach(scene: THREE.Scene) { scene.add(this.remotes.group); }
+  attach(scene: THREE.Scene) { scene.add(this.remotes.group, this.mobs.group); }
+
+  tryAttack(game: Game) {
+    const cam = game.camera, dir = new THREE.Vector3();
+    cam.getWorldDirection(dir);
+    const o = [cam.position.x, cam.position.y, cam.position.z], d = [dir.x, dir.y, dir.z];
+    const blockDist = game.player.target ? Math.hypot(game.player.target.hit[0] + 0.5 - o[0], game.player.target.hit[1] + 0.5 - o[1], game.player.target.hit[2] + 0.5 - o[2]) : Infinity;
+    const reach = Math.min(4, blockDist);
+    const mob = this.mobs.pick(o, d, reach), pl = this.pvp ? this.remotes.pick(o, d, reach) : null;
+    const hit = mob && (!pl || mob.dist <= pl.dist) ? { ...mob, kind: 1 } : pl ? { ...pl, kind: 0 } : null;
+    if (!hit) return false;
+    this.net.send({ t: C.Attack, target: hit.id, kind: hit.kind, slot: this.selected });
+    return true;
+  }
   dispose() { this.net.close(); }
 }

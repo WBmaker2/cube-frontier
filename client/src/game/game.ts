@@ -16,6 +16,8 @@ export interface GameBackend {
   onAction?(game: Game, a: Action): void;
   onHotbar?(i: number): void;
   use?(x: number, y: number, z: number): boolean;
+  /** Left click on a creature or player: attack instead of mining. */
+  tryAttack?(game: Game): boolean;
   onHotbarScroll?(dir: 1 | -1): void;
   timeOfDay(): { phase: 'day' | 'night'; t: number };
   dispose?(): void;
@@ -59,7 +61,7 @@ export class Game {
       use: (x, y, z) => this.backend.use?.(x, y, z) ?? false,
     });
     this.input = new Input(canvas, opts.inputMode, {
-      onBreakStart: () => { this.player.breaking = true; },
+      onBreakStart: () => { if (this.backend.tryAttack?.(this)) return; this.player.breaking = true; },
       onBreakEnd: () => { this.player.breaking = false; },
       onPlace: () => this.player.place(),
       onAction: (a) => this.backend.onAction?.(this, a),

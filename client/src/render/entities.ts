@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { Interp } from '../net/interp';
+import { MOBS, type Mob } from '@shared/mobs';
+import type { MobPose } from '@shared/protocol';
+import { makeMobModel } from './mobModels';
 
 /** Original avatar: rounded "explorer" built from boxes, with a teal coat and amber scarf; colour varies per player. */
 export function makeAvatar(colorSeed: number): THREE.Group {
@@ -55,4 +58,70 @@ export class RemotePlayers {
     }
   }
   names() { return [...this.players.values()].map((p) => p.name); }
+  pick(o: number[], d: number[], maxDist: number): { id: number; dist: number } | null {
+    let best: { id: number; dist: number } | null = null;
+    for (const [id, p] of this.players) {
+      if (!p.obj.visible) continue;
+      const t = rayHitsBox(o, d, [p.obj.position.x, p.obj.position.y, p.obj.position.z], [0.6, 1.8], maxDist);
+      if (t != null && (!best || t < best.dist)) best = { id, dist: t };
+    }
+    return best;
+  }
+}
+
+/** Distance along a unit ray to an entity box (feet at pos, size [width, height]), or null beyond maxDist / no hit. */
+export function rayHitsBox(o: number[], d: number[], pos: number[], size: [number, number], maxDist: number): number | null {
+  const half = size[0] / 2;
+  const lo = [pos[0] - half, pos[1], pos[2] - half], hi = [pos[0] + half, pos[1] + size[1], pos[2] + half];
+  let t0 = 0, t1 = maxDist;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(d[i]) < 1e-9) { if (o[i] < lo[i] || o[i] > hi[i]) return null; continue; }
+    let a = (lo[i] - o[i]) / d[i], b = (hi[i] - o[i]) / d[i];
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+    if (t0 > t1) return null;
+  }
+  return t0;
+}
+
+export const MOB_RENDER_CAP = 30;
+const MOB_STALE_MS = 2000;
+
+/** Server-driven creatures with interpolation; only the 30 nearest are drawn. */
+export class RemoteMobs {
+  readonly group = new THREE.Group();
+  private mobs = new Map<number, { obj: THREE.Group; interp: Interp; kind: Mob; seen: number; pos: [number, number, number] }>();
+  push(now: number, list: MobPose[]) {
+    for (const m of list) {
+      let e = this.mobs.get(m.id);
+      if (!e || e.kind !== m.kind) {
+        if (e) this.group.remove(e.obj);
+        const obj = makeMobModel(m.kind); obj.userData.id = m.id; obj.visible = false;
+        this.group.add(obj);
+        e = { obj, interp: new Interp(), kind: m.kind, seen: now, pos: [m.x, m.y, m.z] };
+        this.mobs.set(m.id, e);
+      }
+      e.seen = now; e.interp.push(now, m);
+    }
+    for (const [id, e] of this.mobs) if (now - e.seen >= MOB_STALE_MS) { this.group.remove(e.obj); this.mobs.delete(id); }
+  }
+  update(now: number, cam: [number, number, number]) {
+    const order: { e: { obj: THREE.Group; pos: [number, number, number] }; d: number }[] = [];
+    for (const e of this.mobs.values()) {
+      const p = e.interp.at(now);
+      if (p) { e.pos = [p.x, p.y, p.z]; e.obj.position.set(p.x, p.y, p.z); e.obj.rotation.y = p.yaw; }
+      order.push({ e, d: Math.hypot(e.pos[0] - cam[0], e.pos[1] - cam[1], e.pos[2] - cam[2]) });
+    }
+    order.sort((a, b) => a.d - b.d);
+    order.forEach((o, i) => { o.e.obj.visible = i < MOB_RENDER_CAP; });
+  }
+  pick(o: number[], d: number[], maxDist: number): { id: number; dist: number } | null {
+    let best: { id: number; dist: number } | null = null;
+    for (const [id, e] of this.mobs) {
+      if (!e.obj.visible) continue;
+      const t = rayHitsBox(o, d, e.pos, MOBS[e.kind].size, maxDist);
+      if (t != null && (!best || t < best.dist)) best = { id, dist: t };
+    }
+    return best;
+  }
 }
