@@ -18,4 +18,5 @@ export default defineConfig({
     },
   },
   worker: { format: 'es' },
+  resolve: { alias: { '@shared': resolve(__dirname, '../shared/src') } },
 });
