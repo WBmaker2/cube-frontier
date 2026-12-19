@@ -2,7 +2,7 @@
 import { C, S, encodeClient, decodeServer, type ServerMsg } from '../shared/src/protocol';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:8787';
-const origin = 'http://localhost:5173';
+const origin = process.env.ORIGIN ?? 'http://localhost:5173';
 async function post(path: string, body: unknown, token?: string) {
   const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', origin, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
   return r.json() as Promise<any>;
