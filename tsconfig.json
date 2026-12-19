@@ -1,0 +1,1 @@
+{ "extends": "./tsconfig.base.json", "compilerOptions": { "types": ["vitest/globals", "@cloudflare/workers-types"] }, "include": ["shared", "client", "server", "admin", "tools", "*.ts"] }

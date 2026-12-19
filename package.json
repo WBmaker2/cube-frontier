@@ -1,0 +1,31 @@
+{
+  "name": "cube-frontier",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "client",
+    "server",
+    "admin"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "build": "npm run build -w client",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/pngjs": "^6.0.5",
+    "@types/three": "^0.187.0",
+    "fake-indexeddb": "^6.2.9",
+    "happy-dom": "^21.0.4",
+    "idb": "^8.0.4",
+    "pngjs": "^7.0.0",
+    "three": "^0.187.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  }
+}
