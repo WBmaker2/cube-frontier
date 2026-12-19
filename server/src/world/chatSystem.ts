@@ -29,7 +29,8 @@ export function allowChat(lastAt: number, now: number): boolean { return now - l
 export function installChat(core: WorldCore, deps: ChatDeps) {
   let log: ChatLine[] = [];
   try { log = JSON.parse(core.persist.meta('chatLog') ?? '[]'); } catch { log = []; }
-  const save = () => core.persist.setMeta('chatLog', JSON.stringify(log));
+  let dirty = false;
+  const save = () => { core.persist.setMeta('chatLog', JSON.stringify(log)); dirty = false; };
   const tell = (p: PlayerState, text: string) => core.send(p, { t: S.Chat, from: '', text, system: true });
   const announce = (text: string) => core.broadcast({ t: S.Chat, from: '', text, system: true });
   const byName = (name: string) => [...core.players.entries()].find(([, q]) => q.nickname === name || q.key === name);
@@ -54,6 +55,7 @@ export function installChat(core: WorldCore, deps: ChatDeps) {
   }
 
   core.addHooks({
+    onFlush: () => { if (dirty) save(); },
     onMessage: (p, m) => {
       if (m.t === C.Owner) { owner(p, m.cmd, m.arg.trim()); return true; }
       if (m.t !== C.Chat) return false;
@@ -67,7 +69,7 @@ export function installChat(core: WorldCore, deps: ChatDeps) {
       p.lastChatAt = core.now;
       log.push({ at: core.now, from: p.nickname, key: p.key, text });
       if (log.length > CHAT_LINES) log = log.slice(-CHAT_LINES);
-      save();
+      dirty = true; // written with the 30 s flush
       core.broadcast({ t: S.Chat, from: p.nickname, text: f.text, system: false });
       return true;
     },

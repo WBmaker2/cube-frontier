@@ -46,6 +46,8 @@ export class WorldCore {
     onPlaced?: (p: PlayerState, block: number, slot: number) => void;
     onJoin?: (p: PlayerState) => void;
     onTick?: () => void;
+    /** Runs just before blocks are written to storage (every 30 s and when the last player leaves). */
+    onFlush?: () => void;
     onMoved?: (p: PlayerState, prevY: number) => void;
     onDeath?: (p: PlayerState, cause: string) => void;
   } = {};
@@ -62,6 +64,7 @@ export class WorldCore {
       onPlaced: both('onPlaced') ? (...a) => { prev.onPlaced!(...a); h.onPlaced!(...a); } : prev.onPlaced ?? h.onPlaced,
       onJoin: both('onJoin') ? (p) => { prev.onJoin!(p); h.onJoin!(p); } : prev.onJoin ?? h.onJoin,
       onTick: both('onTick') ? () => { prev.onTick!(); h.onTick!(); } : prev.onTick ?? h.onTick,
+      onFlush: both('onFlush') ? () => { prev.onFlush!(); h.onFlush!(); } : prev.onFlush ?? h.onFlush,
       onMoved: both('onMoved') ? (p, y) => { prev.onMoved!(p, y); h.onMoved!(p, y); } : prev.onMoved ?? h.onMoved,
       onDeath: both('onDeath') ? (p, c) => { prev.onDeath!(p, c); h.onDeath!(p, c); } : prev.onDeath ?? h.onDeath,
     };
@@ -136,7 +139,7 @@ export class WorldCore {
     if (reserve) this.seats.reserved.set(p.key, this.now + RESERVE_MS);
     this.savePlayer(p);
     for (const o of this.players.values()) this.send(o, { t: S.PlayerInfo, id: p.slot, name: p.nickname, left: true });
-    if (this.players.size === 0) this.init.persist.flush();
+    if (this.players.size === 0) { this.hooks.onFlush?.(); this.init.persist.flush(); }
   }
 
   savePlayer(p: PlayerState) {
@@ -302,6 +305,7 @@ export class WorldCore {
       this.lastFlush = this.now;
       // Players are saved with the blocks so a deploy restart (no webSocketClose) neither loses nor duplicates items.
       for (const p of this.players.values()) this.savePlayer(p);
+      this.hooks.onFlush?.();
       this.init.persist.flush();
     }
     for (const p of this.players.values()) this.sendNearbyDeltas(p);

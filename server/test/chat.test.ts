@@ -92,3 +92,26 @@ test('keeps the last 50 lines for reports and purges lines older than 7 days', (
   expect(w.chat.lines().length).toBe(0);
   void b;
 });
+
+test('chat lines are written to storage with the 30 s flush, not on every message', () => {
+  const w = setup();
+  let writes = 0;
+  const orig = w.persist.setMeta.bind(w.persist);
+  w.persist.setMeta = (k: string, v: string) => { if (k === 'chatLog') writes++; orig(k, v); };
+  const a = join(w.core, 'a'); join(w.core, 'b');
+  for (let i = 0; i < 3; i++) { a.send({ t: C.Chat, text: '안녕 ' + i }); w.advance(3000); }
+  expect(writes).toBe(0);
+  w.advance(30_000); w.core.tick();
+  expect(writes).toBe(1);
+  expect(JSON.parse(w.persist.meta('chatLog')!).length).toBe(3);
+  w.advance(30_000); w.core.tick();
+  expect(writes).toBe(1); // nothing new, nothing written
+});
+
+test('the last player leaving saves the chat log', () => {
+  const w = setup();
+  const a = join(w.core, 'a');
+  a.send({ t: C.Chat, text: '잘 있어' });
+  w.core.leave(a.conn.id);
+  expect(JSON.parse(w.persist.meta('chatLog')!).map((l: any) => l.text)).toEqual(['잘 있어']);
+});
