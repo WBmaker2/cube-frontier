@@ -65,6 +65,8 @@ async function startSingle() {
     if (backend.selected !== lastSel) { lastSel = backend.selected; hud.setHotbar(backend.hotbar(), backend.selected); }
     hud.setInfo([`${Math.round(game.fps)} fps · 시야 ${game.world.manager.viewDist}`, game.player.body.pos.map(Math.floor).join(', ')]);
   };
+  const { installIngameUi } = await import('./ui/ingame');
+  installIngameUi(ui, game, { leave: () => { game.stop(); (window as any).__game = null; showMenu(); } });
   (window as any).__game = game;
   game.start();
 }

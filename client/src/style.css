@@ -46,3 +46,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1b1e;font-family:sy
 .chatline{background:rgba(6,16,20,.55);padding:4px 8px;border-radius:8px;font-size:13px;word-break:break-word}
 .chatline .from{font-weight:700;color:var(--amber)}.chatline.sys{color:#9fe3c4;font-style:italic}
 .chatin{pointer-events:auto;margin:0}
+.settings-card{max-height:88vh;overflow:auto}
+.setrow{display:flex;align-items:center;gap:10px;margin:6px 0}.setrow>span:first-child{min-width:150px;font-size:14px}
+.setctl{display:flex;align-items:center;gap:8px}.setctl b{min-width:52px;font-size:13px}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.keybtn{width:auto;margin:2px 0;padding:6px 10px;font-size:13px}
+.pause{background:rgba(6,16,20,.55)}.pause-settings{position:fixed;inset:0;z-index:5}
+.touch{position:fixed;inset:0;pointer-events:none}
+.touch>*{pointer-events:auto;touch-action:none}
+.tlook{position:fixed;right:0;top:0;width:55%;height:100%}
+.tstick{position:fixed;left:36px;bottom:262px;width:112px;height:112px;border-radius:50%;background:rgba(232,241,239,.12);border:2px solid rgba(232,241,239,.3)}
+.tknob{position:absolute;left:36px;top:36px;width:40px;height:40px;border-radius:50%;background:rgba(242,184,75,.7)}
+.tbtn{position:fixed;width:64px;height:64px;border-radius:50%;border:2px solid rgba(232,241,239,.35);background:rgba(10,28,32,.6);color:var(--ink);font-size:13px;font-weight:700}
+.tbreak{right:110px;bottom:40px}.tplace{right:30px;bottom:110px}.tjump{right:30px;bottom:30px;width:72px;height:72px}.tbag{right:30px;top:60px;width:52px;height:52px}

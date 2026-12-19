@@ -103,6 +103,11 @@ export class Game {
     loop();
   }
 
+  shakeEnabled = true;
+  private shakeT = 0;
+  /** Short camera shake when hurt (can be turned off in settings). */
+  shake() { if (this.shakeEnabled) this.shakeT = 0.25; }
+
   stop() { this.running = false; cancelAnimationFrame(this.raf); this.backend.dispose?.(); }
 
   private frame(dt: number) {
@@ -122,6 +127,7 @@ export class Game {
     this.world.meshes.setEnvironment(sky.daylight, fogColor, far);
     this.backend.tick(this, dt);
     this.onFrame(dt);
+    if (this.shakeT > 0) { this.shakeT = Math.max(0, this.shakeT - dt); const k = this.shakeT * 0.3; this.camera.position.x += (Math.random() - 0.5) * k; this.camera.position.y += (Math.random() - 0.5) * k; }
     this.renderer.render(this.scene, this.camera);
     this.trackFps(dt);
   }

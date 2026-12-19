@@ -4,6 +4,7 @@ import type { Hud } from './hud';
 import { InventoryPanel } from './inventoryPanel';
 import { h } from './dom';
 import { sfx } from '../audio';
+import { installIngameUi } from './ingame';
 import { ChatBox, parseChatInput, CHAT_HELP } from './chat';
 import { api, errorText } from '../net/api';
 import { stationsNear } from '@shared/recipes';
@@ -42,7 +43,7 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
   let deathEl: HTMLElement | null = null;
   let lastHp = b.stats.hp;
   b.listeners.stats = () => {
-    if (b.stats.hp < lastHp) sfx.play('hurt');
+    if (b.stats.hp < lastHp) { sfx.play('hurt'); game.shake(); }
     lastHp = b.stats.hp;
     hud.setStats(b.stats.hp, b.stats.stamina);
     if (b.stats.hp <= 0 && !b.creative && !deathEl) {
@@ -61,6 +62,7 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
     else if (a === 'chat' && !panel.open) chat.openInput();
     else if (a === 'menu' && panel.open) toggle(false);
   };
+  installIngameUi(ui, game, { leave: _leave, inventory: () => toggle() });
   refresh();
   game.onFrame = () => hud.setInfo([`${Math.round(game.fps)} fps · 시야 ${game.world.manager.viewDist}`, `접속 ${b.remotes.names().length + 1}명`]);
 }

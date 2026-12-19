@@ -1,11 +1,137 @@
 import { h, clear } from './dom';
-import type { InputMode } from '../player/input';
-export type Settings = { viewDist: number; renderScale: number; sensitivity: number; inputMode: InputMode };
-export const DEFAULT_SETTINGS: Settings = { viewDist: 4, renderScale: 1, sensitivity: 0.0025, inputMode: 'mouse' };
+import { DEFAULT_KEYS, type Action, type InputMode } from '../player/input';
+import type { Game } from '../game/game';
+import { sfx } from '../audio';
+
+export type ColorBlind = 'off' | 'deut' | 'prot' | 'trit';
+export type Settings = {
+  viewDist: number; renderScale: number; sensitivity: number; inputMode: InputMode;
+  colorBlind: ColorBlind; shake: boolean; keys: Record<Action, string>;
+  touchControls: 'auto' | 'on' | 'off'; volume: number;
+};
+export const DEFAULT_SETTINGS: Settings = {
+  viewDist: 4, renderScale: 1, sensitivity: 0.0025, inputMode: 'mouse', colorBlind: 'off', shake: true, keys: { ...DEFAULT_KEYS }, touchControls: 'auto', volume: 0.6,
+};
+const KEY = 'cf-settings';
+const MODES: InputMode[] = ['mouse', 'touchpad', 'drag'];
+const CB: ColorBlind[] = ['off', 'deut', 'prot', 'trit'];
+
+/** Colour-vision filters (applied to the game canvas with an SVG feColorMatrix). */
+export const COLOR_FILTERS: Record<Exclude<ColorBlind, 'off'>, string> = {
+  deut: '0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0',
+  prot: '0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0',
+  trit: '0.95 0.05 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0',
+};
+
+const clamp = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+
+/** Reads settings; anything broken or out of range falls back to its default. */
 export function loadSettings(): Settings {
-  try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('cf-settings') || '{}') }; } catch { return { ...DEFAULT_SETTINGS }; }
+  let raw: any = {};
+  try { raw = JSON.parse(localStorage.getItem(KEY) || '{}') ?? {}; } catch { raw = {}; }
+  if (typeof raw !== 'object') raw = {};
+  const d = DEFAULT_SETTINGS;
+  const keys = { ...DEFAULT_KEYS };
+  if (raw.keys && typeof raw.keys === 'object') for (const a of Object.keys(DEFAULT_KEYS) as Action[]) if (typeof raw.keys[a] === 'string') keys[a] = raw.keys[a];
+  return {
+    viewDist: Math.round(clamp(raw.viewDist, 2, 8, d.viewDist)),
+    renderScale: clamp(raw.renderScale, 0.5, 1, d.renderScale),
+    sensitivity: clamp(raw.sensitivity, 0.0005, 0.01, d.sensitivity),
+    inputMode: MODES.includes(raw.inputMode) ? raw.inputMode : d.inputMode,
+    colorBlind: CB.includes(raw.colorBlind) ? raw.colorBlind : d.colorBlind,
+    shake: typeof raw.shake === 'boolean' ? raw.shake : d.shake,
+    keys,
+    touchControls: ['auto', 'on', 'off'].includes(raw.touchControls) ? raw.touchControls : d.touchControls,
+    volume: clamp(raw.volume, 0, 1, d.volume),
+  };
 }
-export function showSettings(ui: HTMLElement, back: () => void) {
+export function saveSettings(s: Settings) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage blocked */ } }
+
+/** Binds `code` to `action`; any other action that used the same key is left unbound. */
+export function rebindKey(keys: Record<Action, string>, action: Action, code: string): Record<Action, string> {
+  const out = { ...keys };
+  for (const a of Object.keys(out) as Action[]) if (a !== action && out[a] === code) out[a] = '';
+  out[action] = code;
+  return out;
+}
+
+export function touchWanted(s: Settings) {
+  return s.touchControls === 'on' || (s.touchControls === 'auto' && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+}
+
+/** Applies settings to a running game (keys, sensitivity, view distance, colour filter, volume). */
+export function applySettings(game: Game, s: Settings) {
+  game.input.keys = { ...s.keys };
+  game.input.sensitivity = s.sensitivity;
+  game.input.mode = s.inputMode;
+  game.world.manager.setViewDistance(s.viewDist);
+  game.setRenderScale(s.renderScale);
+  game.shakeEnabled = s.shake;
+  sfx.volume = s.volume;
+  applyColorFilter(game.canvas, s.colorBlind);
+}
+
+export function applyColorFilter(el: HTMLElement, mode: ColorBlind) {
+  if (mode === 'off') { el.style.filter = ''; return; }
+  if (!document.getElementById('cf-cb-filters')) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.id = 'cf-cb-filters'; svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute';
+    for (const [k, m] of Object.entries(COLOR_FILTERS)) {
+      const f = document.createElementNS('http://www.w3.org/2000/svg', 'filter'); f.id = `cf-cb-${k}`;
+      const cm = document.createElementNS('http://www.w3.org/2000/svg', 'feColorMatrix'); cm.setAttribute('type', 'matrix'); cm.setAttribute('values', m);
+      f.append(cm); svg.append(f);
+    }
+    document.body.append(svg);
+  }
+  el.style.filter = `url(#cf-cb-${mode})`;
+}
+
+const ACTION_NAMES: Record<Action, string> = {
+  forward: '앞으로', back: '뒤로', left: '왼쪽', right: '오른쪽', jump: '점프', sprint: '달리기', down: '내려가기(비행)', inventory: '가방·제작', chat: '채팅', fly: '비행(창작)', menu: '메뉴·닫기',
+};
+const keyLabel = (c: string) => (c ? c.replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' 왼쪽').replace('Right', ' 오른쪽') : '(없음)');
+
+export function showSettings(ui: HTMLElement, back: () => void, game?: Game) {
+  let s = loadSettings();
+  const save = () => { saveSettings(s); if (game) applySettings(game, s); };
+  const row = (label: string, ctl: HTMLElement) => h('label', { class: 'setrow' }, h('span', {}, label), ctl);
+  const range = (min: number, max: number, step: number, val: number, on: (v: number) => void, fmt: (v: number) => string) => {
+    const out = h('b', {}, fmt(val));
+    const r = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(val) }) as HTMLInputElement;
+    r.addEventListener('input', () => { on(Number(r.value)); out.textContent = fmt(Number(r.value)); save(); });
+    return h('span', { class: 'setctl' }, r, out);
+  };
+  const select = <T extends string>(opts: [T, string][], val: T, on: (v: T) => void) => {
+    const el = h('select', { class: 'field inline' }, ...opts.map(([v, t]) => h('option', { value: v, selected: v === val }, t))) as HTMLSelectElement;
+    el.addEventListener('change', () => { on(el.value as T); save(); });
+    return el;
+  };
+  const keyList = h('div', { class: 'keys' });
+  const drawKeys = () => {
+    clear(keyList);
+    for (const a of Object.keys(ACTION_NAMES) as Action[]) {
+      const b = h('button', { class: 'btn alt keybtn' }, keyLabel(s.keys[a]));
+      b.addEventListener('click', () => {
+        b.textContent = '키를 누르세요…';
+        const grab = (e: KeyboardEvent) => { e.preventDefault(); e.stopPropagation(); window.removeEventListener('keydown', grab, true); s = { ...s, keys: rebindKey(s.keys, a, e.code) }; save(); drawKeys(); };
+        window.addEventListener('keydown', grab, true);
+      });
+      keyList.append(h('div', { class: 'setrow' }, h('span', {}, ACTION_NAMES[a]), b));
+    }
+  };
+  drawKeys();
   clear(ui);
-  ui.append(h('div', { class: 'screen' }, h('div', { class: 'card' }, h('h2', { class: 'title' }, '설정'), h('button', { class: 'btn alt', onclick: back }, '돌아가기'))));
+  ui.append(h('div', { class: 'screen' }, h('div', { class: 'card settings-card' },
+    h('h2', { class: 'title' }, '설정'),
+    row('시야 거리', range(2, 8, 1, s.viewDist, (v) => { s.viewDist = v; }, (v) => `${v}청크`)),
+    row('화면 선명도', range(0.5, 1, 0.05, s.renderScale, (v) => { s.renderScale = v; }, (v) => `${Math.round(v * 100)}%`)),
+    row('시점 감도', range(0.0005, 0.01, 0.0005, s.sensitivity, (v) => { s.sensitivity = v; }, (v) => `${Math.round(v * 10000)}`)),
+    row('조작 방식', select<InputMode>([['mouse', '마우스'], ['touchpad', '터치패드'], ['drag', '끌어서 보기']], s.inputMode, (v) => { s.inputMode = v; })),
+    row('화면 조이스틱', select<'auto' | 'on' | 'off'>([['auto', '터치 화면이면 켜기'], ['on', '항상 켜기'], ['off', '끄기']], s.touchControls, (v) => { s.touchControls = v; })),
+    row('색 보정', select<ColorBlind>([['off', '끄기'], ['deut', '적록(녹색약)'], ['prot', '적록(적색약)'], ['trit', '청황']], s.colorBlind, (v) => { s.colorBlind = v; })),
+    row('맞을 때 화면 흔들림', select<'1' | '0'>([['1', '켜기'], ['0', '끄기']], s.shake ? '1' : '0', (v) => { s.shake = v === '1'; })),
+    row('효과음 크기', range(0, 1, 0.1, s.volume, (v) => { s.volume = v; }, (v) => `${Math.round(v * 100)}%`)),
+    h('h3', {}, '키 설정'), keyList,
+    h('button', { class: 'btn alt', onclick: () => { s = { ...DEFAULT_SETTINGS, keys: { ...DEFAULT_KEYS } }; save(); showSettings(ui, back, game); } }, '기본값으로'),
+    h('button', { class: 'btn', onclick: back }, '돌아가기'))));
 }
