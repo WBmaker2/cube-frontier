@@ -103,6 +103,8 @@ export class WorldCore {
     const used = new Set([...this.players.values()].map((p) => p.slot));
     let slot = 1; while (used.has(slot) && slot <= MAX_PLAYERS) slot++;
     const rec = this.init.persist.loadPlayer(who.key);
+    // Left on the death screen last time: come back alive at the spawn point.
+    if (rec && rec.stats.hp <= 0) { rec.stats = { hp: 10, stamina: Math.max(5, rec.stats.stamina) }; rec.pos = [...this.spawn]; }
     const p: PlayerState = {
       key: who.key, nickname: who.nickname, conn, slot, isOwner,
       pos: rec?.pos ?? [...this.spawn], yaw: 0, pitch: 0, flags: 0, lastMoveAt: this.now,

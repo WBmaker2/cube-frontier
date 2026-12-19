@@ -86,3 +86,16 @@ test('messages are dispatched by type', () => {
   ws().recv({ t: S.BlockSet, x: 1, y: 2, z: 3, block: 7 });
   expect(got).toEqual([7]);
 });
+
+test('being replaced by another tab (close 4000) stops reconnecting and reports REPLACED', () => {
+  vi.useFakeTimers();
+  const { net, ws } = setup();
+  const errors: string[] = [];
+  net.on('error', (c) => errors.push(c));
+  net.connect(); ws().open();
+  ws().drop(4000);
+  vi.advanceTimersByTime(60_000);
+  expect(FakeWS.all.length).toBe(1);
+  expect(errors).toEqual(['REPLACED']);
+  vi.useRealTimers();
+});

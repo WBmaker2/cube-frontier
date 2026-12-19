@@ -38,12 +38,14 @@ export type LobbyApi = {
 export const lobbyOf = (env: Env) => env.LOBBY.get(env.LOBBY.idFromName('lobby')) as unknown as LobbyApi;
 const bearer = (req: Request) => req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
 
+class ApiError extends Error { constructor(public status: number, public code: string) { super(code); } }
+
 async function body(req: Request): Promise<any> {
   const len = Number(req.headers.get('Content-Length') ?? 0);
-  if (len > MAX_BODY) throw new Response('too large', { status: 413 });
+  if (len > MAX_BODY) throw new ApiError(413, 'TOO_LARGE');
   const text = await req.text();
-  if (text.length > MAX_BODY) throw new Response('too large', { status: 413 });
-  try { return JSON.parse(text || '{}'); } catch { throw new Response('bad json', { status: 400 }); }
+  if (text.length > MAX_BODY) throw new ApiError(413, 'TOO_LARGE');
+  try { return JSON.parse(text || '{}'); } catch { throw new ApiError(400, 'BAD_JSON'); }
 }
 
 const errStatus = (e: string) => (e === 'BAD_TOKEN' ? 401 : e.startsWith('LIMIT') || e === 'BANNED' || e === 'NOT_MEMBER' ? 403 : e === 'NOT_FOUND' ? 404 : e === 'RATE_LIMIT' ? 429 : 400);
@@ -98,7 +100,7 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
     if (out && typeof out === 'object' && 'error' in out) return json(out, errStatus(out.error), cors);
     return json(out, 200, cors);
   } catch (e) {
-    if (e instanceof Response) return e;
+    if (e instanceof ApiError) return json({ error: e.code }, e.status, cors); // with CORS, so the page can show the reason
     throw e;
   }
 }

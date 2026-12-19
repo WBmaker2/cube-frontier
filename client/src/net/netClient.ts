@@ -47,9 +47,11 @@ export class NetClient {
       if (m.t === S.Error && FATAL.has(m.code)) { this.fatal = m.code; this.emit('error', m.code); }
       this.emit(m.t, m);
     };
-    ws.onclose = () => {
+    ws.onclose = (e?: CloseEvent) => {
       this.connected = false;
       if (this.ws !== ws) return;
+      // 4000: the same account joined from another tab or device; reconnecting would push it out again.
+      if (e?.code === 4000 && !this.fatal) { this.fatal = 'REPLACED'; this.emit('error', 'REPLACED'); }
       this.emit('close');
       if (this.fatal || this.closedByUser) return;
       const delay = BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)];

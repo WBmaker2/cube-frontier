@@ -90,6 +90,8 @@ test('bodies over 4 KB are rejected', async () => {
   const { e } = env();
   const r = await handleRequest(post('/api/players', { nickname: 'x'.repeat(5000) }), e);
   expect(r.status).toBe(413);
+  expect(r.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN); // the browser can read the error
+  expect(await r.json()).toEqual({ error: 'TOO_LARGE' });
 });
 
 test('POST /api/reports attaches the world chat context and stores an open report', async () => {

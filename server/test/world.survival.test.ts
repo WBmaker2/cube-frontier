@@ -129,3 +129,14 @@ test('creative worlds take no damage (falls, mud, mobs)', () => {
   for (let t = 0; t < 2000; t += 100) { w.advance(100); w.core.tick(); }
   expect(p.stats.hp).toBe(10);
 });
+
+test('a player saved dead (left on the death screen) comes back alive at spawn', () => {
+  const w = setup();
+  w.persist.players.set('a', { key: 'a', name: 'a', pos: [700, 90, 700], inventory: [], stats: { hp: 0, stamina: 0 }, lastSeen: 1 });
+  const a = join(w.core, 'a');
+  const p = player(w.core);
+  expect(p.stats.hp).toBe(10);
+  expect(p.stats.stamina).toBeGreaterThanOrEqual(5);
+  expect(p.pos).toEqual([...w.core.spawn]);
+  expect(a.conn.last(S.Welcome)?.spawn).toEqual(p.pos);
+});
