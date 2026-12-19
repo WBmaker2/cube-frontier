@@ -40,7 +40,7 @@ export const lobbyOf = (env: Env) => env.LOBBY.get(env.LOBBY.idFromName('lobby')
 
 /** Wraps a Durable Object stub so every RPC or fetch on it is counted (each one is a billed request). */
 function counted<T extends object>(stub: T, c: { n: number }): T {
-  return new Proxy(stub, { get(t, k) { const v = (t as any)[k]; return typeof v === 'function' ? (...a: unknown[]) => { c.n++; return v.apply(t, a); } : v; } });
+  return new Proxy(stub, { get(t, k) { const v = (t as any)[k]; return typeof v === 'function' ? (...a: unknown[]) => { c.n++; return Reflect.apply(v, t, a); } : v; } });
 }
 const bearer = (req: Request) => req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
 

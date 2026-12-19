@@ -13,10 +13,17 @@ function env() {
   const worldCalls: { name: string; url: string; headers: Headers }[] = [];
   const e: any = {
     ALLOWED_ORIGIN: ORIGIN,
-    LOBBY: { idFromName: () => 'lobby', get: () => lobbyApi(core) },
+    LOBBY: { idFromName: () => 'lobby', get: () => rpcLike(lobbyApi(core)) },
     WORLD: { idFromName: (n: string) => n, get: (n: string) => ({ fetch: async (req: Request) => { worldCalls.push({ name: n, url: req.url, headers: req.headers }); return new Response(req.url.endsWith('/ws') ? 'upgraded' : '{"ok":true}', { status: 200 }); } }) },
   };
   return { e, core, worldCalls };
+}
+
+/** Like a Workers RPC stub: a method's own properties (apply, call, bind…) are remote calls that do not exist. */
+function rpcLike<T extends Record<string, (...a: any[]) => any>>(api: T): T {
+  const out: any = {};
+  for (const [k, f] of Object.entries(api)) out[k] = new Proxy(f, { get: (_t, prop) => () => { throw new TypeError(`The RPC receiver does not implement the method "${String(prop)}".`); } });
+  return out;
 }
 
 const recorded: number[] = [];
