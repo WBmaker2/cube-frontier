@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { buildAtlas } from './build-atlas';
+import { nearest } from './palette';
 
 function tile(path: string, w = 16, h = 16, rgb = [200, 100, 50]) {
   const p = new PNG({ width: w, height: h });
@@ -38,5 +39,10 @@ test('palette option snaps every pixel to the nearest art-guide colour', async (
   const px = [...png.data.subarray(0, 3)];
   expect(ART_PALETTE.some((c) => c[0] === px[0] && c[1] === px[1] && c[2] === px[2])).toBe(true);
   expect(ART_PALETTE.length).toBeGreaterThanOrEqual(16);
-  expect(ART_PALETTE.length).toBeLessThanOrEqual(32);
+  expect(ART_PALETTE.length).toBeLessThanOrEqual(36); // 32 + lilac and warm soil added at the user's request
+});
+
+test('lilac wool and warm soil keep their colour after snapping', () => {
+  expect(nearest([212, 186, 224])).toEqual([210, 184, 222]);
+  expect(nearest([150, 95, 58])).toEqual([148, 94, 57]);
 });
