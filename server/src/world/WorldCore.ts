@@ -251,7 +251,12 @@ export class WorldCore {
 
   // ---------- periodic ----------
   tick() {
-    if (this.now - this.lastFlush >= FLUSH_MS) { this.lastFlush = this.now; this.init.persist.flush(); }
+    if (this.now - this.lastFlush >= FLUSH_MS) {
+      this.lastFlush = this.now;
+      // Players are saved with the blocks so a deploy restart (no webSocketClose) neither loses nor duplicates items.
+      for (const p of this.players.values()) this.savePlayer(p);
+      this.init.persist.flush();
+    }
     for (const p of this.players.values()) this.sendNearbyDeltas(p);
     const list = [...this.players.values()].map((p) => ({ id: p.slot, x: p.pos[0], y: p.pos[1], z: p.pos[2], yaw: p.yaw }));
     if (list.length > 1) this.broadcast({ t: S.Players, list });

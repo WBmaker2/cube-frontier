@@ -71,3 +71,19 @@ test('an empty world does not ask for a timer (lets the object sleep)', () => {
   w.core.leave(a.conn.id);
   expect(w.core.wantsTimer).toBe(false);
 });
+
+test('a deploy restart without leave() keeps inventories saved by the 30 s flush', () => {
+  const sql = sqlShim();
+  let now = 5_000;
+  const mk = () => { const p = new SqlPersist(sql as any); p.migrate(); return new WorldCore({ worldId: 'w', seed: 42, ownerKey: 'o', persist: p, now: () => now, mode: 'creative' }); };
+  const c1 = mk();
+  c1.join(new FakeConn('x'), { key: 'k', nickname: 'n' });
+  c1.players.get('x')!.inventory = [{ item: 3, count: 9 }];
+  c1.setBlock(601, 121, 602, Block.Glass);
+  now += 31_000; c1.tick();
+  // The object is restarted: webSocketClose never runs.
+  const c2 = mk();
+  expect(c2.blockAt(601, 121, 602)).toBe(Block.Glass);
+  const conn = new FakeConn('y'); c2.join(conn, { key: 'k', nickname: 'n' });
+  expect(c2.players.get('y')!.inventory[0]).toEqual({ item: 3, count: 9 });
+});
