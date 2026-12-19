@@ -10,11 +10,14 @@ import { AdminService } from '../admin/routes';
 const REPORT_LIMIT = 5, REPORT_WINDOW = 3600_000, DAY_MS = 24 * 3600_000;
 
 const RECOVER_LIMIT = 5, RECOVER_WINDOW = 15 * 60_000;
+// A whole class signs up from one school IP, so the cap is per class-sized burst, not per person.
+const SIGNUP_LIMIT = 60, SIGNUP_WINDOW = 3600_000;
 
 /** Single lobby object: accounts, world list, invite codes, settings, usage, reports. */
 export class LobbyDO extends DurableObject<Env> {
   core: LobbyCore;
   private recoverTries: Attempts;
+  private signups: Attempts;
   usage: Usage;
   reports: Reports;
   adminSvc: AdminService;
@@ -24,6 +27,7 @@ export class LobbyDO extends DurableObject<Env> {
     this.core = new LobbyCore(ctx.storage.sql as any);
     this.core.migrate();
     this.recoverTries = new Attempts(ctx.storage.sql as any, 'recover', RECOVER_LIMIT, RECOVER_WINDOW); this.recoverTries.migrate();
+    this.signups = new Attempts(ctx.storage.sql as any, 'signup', SIGNUP_LIMIT, SIGNUP_WINDOW, Date.now, 'keep');
     this.reports = new Reports(ctx.storage.sql as any); this.reports.migrate();
     void ctx.storage.getAlarm().then((a) => { if (a == null) return ctx.storage.setAlarm(Date.now() + DAY_MS); });
     const auth = new AdminAuth(ctx.storage.sql as any); auth.migrate();
@@ -36,7 +40,8 @@ export class LobbyDO extends DurableObject<Env> {
     this.adminSvc.migrate();
   }
 
-  createPlayer(nickname: string) { return this.core.createPlayer(nickname); }
+  /** At most 60 new accounts per IP per hour, so one script cannot fill the lobby or the usage quota. */
+  createPlayer(nickname: string, ip = '') { return this.signups.guard(ip || 'unknown', async () => this.core.createPlayer(nickname), (r: any) => !('error' in r)); }
   /** Tries are counted in SQL before the hash await, so parallel guesses share one budget. */
   recover(words: string[], ip: string) { return this.recoverTries.guard(ip, () => this.core.recover(words), (r) => !('error' in r)); }
   async me(token: string) { const p = await this.core.auth(token); return p ? { id: p.id, nickname: p.nickname, banned: p.banned } : null; }
@@ -73,8 +78,8 @@ export class LobbyDO extends DurableObject<Env> {
     const num = (k: string, d: number) => { const v = Number(this.core.setting(k)); return Number.isFinite(v) && v > 0 ? v : d; };
     return { plan: this.core.setting('plan') === 'paid' ? 'paid' : 'free', dailyFree: num('dailyFree', DEFAULT_USAGE_CFG.dailyFree), monthlyPaid: num('monthlyPaid', DEFAULT_USAGE_CFG.monthlyPaid), warnPct: num('warnPct', 80), blockPct: num('blockPct', 90) };
   }
-  async usageGate(): Promise<'ok' | 'warn' | 'block'> { this.usage.record(1, Date.now()); return this.usage.status(this.usageCfg(), Date.now()); }
+  async usageGate(): Promise<'ok' | 'warn' | 'block'> { return this.usage.status(this.usageCfg(), Date.now()); }
   async record(n: number) { this.usage.record(n, Date.now()); }
-  async recordWs(messages: number) { this.usage.recordWsMessages(messages, Date.now()); }
+  async recordWs(messages: number, calls = 0) { this.usage.recordWorldReport(messages, calls, Date.now()); }
   usageSummary() { const now = Date.now(); return { today: this.usage.today(now), month: this.usage.month(now), status: this.usage.status(this.usageCfg(), now), cfg: this.usageCfg() }; }
 }

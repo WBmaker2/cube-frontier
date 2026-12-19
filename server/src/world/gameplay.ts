@@ -10,18 +10,20 @@ import { DEFAULT_BANNED } from '../../../shared/src/chatFilter';
 const SETTINGS_REFRESH_MS = 5 * 60_000;
 
 /** Installs gameplay systems (inventory, survival, mobs, chat) onto a world. */
-export function installGameplay(core: WorldCore, ctx: { env: Env; persist: SqlPersist; worldId: string }) {
+export function installGameplay(core: WorldCore, ctx: { env: Env; persist: SqlPersist; worldId: string; countCall?: () => void }) {
   installInventory(core);
   installSurvival(core);
   installMobs(core);
-  const lobby = () => ctx.env.LOBBY.get(ctx.env.LOBBY.idFromName('lobby')) as unknown as {
+  const lobby = () => { ctx.countCall?.(); return lobbyStub(); };
+  const lobbyStub = () => ctx.env.LOBBY.get(ctx.env.LOBBY.idFromName('lobby')) as unknown as {
     bannedWords(): Promise<string[]>; chatEnabled(): Promise<boolean>; resetInvite(w: string): Promise<string>; banFromWorld(w: string, k: string): Promise<void>;
   };
   let banned = DEFAULT_BANNED, enabled = true, fetchedAt = 0;
   const refresh = () => {
     if (Date.now() - fetchedAt < SETTINGS_REFRESH_MS) return;
     fetchedAt = Date.now();
-    void Promise.all([lobby().bannedWords(), lobby().chatEnabled()]).then(([b, e]) => { banned = b; enabled = e; }).catch(() => {});
+    const l = lobby(); ctx.countCall?.();
+    void Promise.all([l.bannedWords(), l.chatEnabled()]).then(([b, e]) => { banned = b; enabled = e; }).catch(() => {});
   };
   refresh();
   core.addHooks({ onJoin: refresh });

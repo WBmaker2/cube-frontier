@@ -56,3 +56,10 @@ test('when blocked, new websocket joins get QUOTA (players already inside are un
   await handleRequest(new Request('https://api/ws/0123456789abcdef?token=x', { headers: { Upgrade: 'websocket', Origin: 'https://me.github.io' } }), e);
   expect(refusals[0].sent).toEqual([{ t: S.Error, code: 'QUOTA' }]);
 });
+
+test('a world report adds its messages ÷ 20, the lobby calls it made, and itself', () => {
+  const u = new Usage(store());
+  const now = day('2026-12-19T10:00:00');
+  u.recordWorldReport(400, 3, now);
+  expect(u.today(now)).toBe(20 + 3 + 1);
+});

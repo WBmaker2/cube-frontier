@@ -5,7 +5,7 @@ type Sql = { exec(q: string, ...b: unknown[]): { toArray(): Record<string, unkno
  * so parallel requests interleaving at that await cannot all pass the check (design §13.1).
  */
 export class Attempts {
-  constructor(private sql: Sql, private scope: string, private limit: number, private windowMs: number, private now: () => number = Date.now, private onSuccess: 'refund' | 'clear' = 'refund') {}
+  constructor(private sql: Sql, private scope: string, private limit: number, private windowMs: number, private now: () => number = Date.now, private onSuccess: 'refund' | 'clear' | 'keep' = 'refund') {}
 
   migrate() {
     this.sql.exec('CREATE TABLE IF NOT EXISTS attempts (scope TEXT, key TEXT, n INTEGER, until INTEGER, PRIMARY KEY (scope, key))');
@@ -24,6 +24,7 @@ export class Attempts {
   }
 
   succeeded(key: string) {
+    if (this.onSuccess === 'keep') return;
     if (this.onSuccess === 'clear') { this.sql.exec('DELETE FROM attempts WHERE scope = ? AND key = ?', this.scope, key); return; }
     this.sql.exec('UPDATE attempts SET n = MAX(n - 1, 0) WHERE scope = ? AND key = ?', this.scope, key);
   }

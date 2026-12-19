@@ -37,3 +37,11 @@ test('the window expires', async () => {
   now += 60_001;
   expect(await a.guard('ip', slowFail, () => false)).toEqual({ error: 'NOT_FOUND' });
 });
+
+test("'keep' mode counts successes too (account creation: 5 per IP per hour)", async () => {
+  const a = new Attempts(sqlShim() as any, 'signup', 5, 3600_000, () => 1000, 'keep'); a.migrate();
+  const ok = async () => ({ token: 't' });
+  for (let i = 0; i < 5; i++) expect(await a.guard('ip', ok, () => true)).toEqual({ token: 't' });
+  expect(await a.guard('ip', ok, () => true)).toEqual({ error: 'RATE_LIMIT' });
+  expect(await a.guard('other-ip', ok, () => true)).toEqual({ token: 't' });
+});

@@ -23,7 +23,7 @@ export const wsDeps = {
   },
 };
 export type LobbyApi = {
-  createPlayer(nickname: string): Promise<unknown>;
+  createPlayer(nickname: string, ip?: string): Promise<unknown>;
   recover(words: string[], ip: string): Promise<unknown>;
   me(token: string): Promise<unknown>;
   createWorld(token: string, name: string, mode: 'survival' | 'creative'): Promise<any>;
@@ -36,6 +36,11 @@ export type LobbyApi = {
 };
 
 export const lobbyOf = (env: Env) => env.LOBBY.get(env.LOBBY.idFromName('lobby')) as unknown as LobbyApi;
+
+/** Wraps a Durable Object stub so every RPC or fetch on it is counted (each one is a billed request). */
+function counted<T extends object>(stub: T, c: { n: number }): T {
+  return new Proxy(stub, { get(t, k) { const v = (t as any)[k]; return typeof v === 'function' ? (...a: unknown[]) => { c.n++; return v.apply(t, a); } : v; } });
+}
 const bearer = (req: Request) => req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
 
 class ApiError extends Error { constructor(public status: number, public code: string) { super(code); } }
@@ -53,8 +58,18 @@ const errStatus = (e: string) => (e === 'BAD_TOKEN' ? 401 : e.startsWith('LIMIT'
 export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers): Promise<Response | null> {
   const p = url.pathname;
   if (!p.startsWith('/api/') && !p.startsWith('/ws/')) return null;
+  const calls = { n: 0 };
+  const raw = lobbyOf(env);
+  const lobby = counted(raw, calls);
+  const world = (id: string) => counted(env.WORLD.get(env.WORLD.idFromName(id)), calls);
   try {
-    const lobby = lobbyOf(env);
+    return await route();
+  } finally {
+    // Every lobby/world call this request made, plus this record call (design §4.2 counts DO requests).
+    if (calls.n > 0) await Promise.resolve(raw.record(calls.n + 1)).catch(() => {});
+  }
+  async function route(): Promise<Response | null> {
+  try {
     if (p.startsWith('/ws/')) {
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       if (!originAllowed(req, env)) return new Response('forbidden', { status: 403 });
@@ -66,13 +81,12 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
       if (!a.ok) return wsDeps.refuse(a.code);
       const h = new Headers(req.headers);
       h.set('X-Player-Key', a.playerId); h.set('X-Nickname', encodeURIComponent(a.nickname)); h.set('X-Muted-Until', String(a.mutedUntil ?? 0));
-      const stub = env.WORLD.get(env.WORLD.idFromName(worldId));
+      const stub = world(worldId);
       return stub.fetch(new Request('https://world/ws', { headers: h }));
     }
-    void lobby.record(1);
     const tok = bearer(req);
     let out: any;
-    if (p === '/api/players' && req.method === 'POST') out = await lobby.createPlayer(String((await body(req)).nickname ?? ''));
+    if (p === '/api/players' && req.method === 'POST') out = await lobby.createPlayer(String((await body(req)).nickname ?? ''), req.headers.get('CF-Connecting-IP') ?? '');
     else if (p === '/api/recover' && req.method === 'POST') { const b = await body(req); out = await lobby.recover(Array.isArray(b.words) ? b.words.slice(0, 4).map(String) : [], req.headers.get('CF-Connecting-IP') ?? ''); }
     else {
       if (!tok) return json({ error: 'BAD_TOKEN' }, 401, cors);
@@ -83,7 +97,7 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
         out = await lobby.createWorld(tok, String(b.name ?? ''), b.mode === 'creative' ? 'creative' : 'survival');
         if (out.worldId) {
           const me: any = await lobby.me(tok);
-          await env.WORLD.get(env.WORLD.idFromName(out.worldId)).fetch(new Request('https://world/init', { method: 'POST', body: JSON.stringify({ id: out.worldId, seed: out.seed, owner: me.id, name: String(b.name ?? '').trim().slice(0, 24), mode: b.mode === 'creative' ? 'creative' : 'survival' }) }));
+          await world(out.worldId).fetch(new Request('https://world/init', { method: 'POST', body: JSON.stringify({ id: out.worldId, seed: out.seed, owner: me.id, name: String(b.name ?? '').trim().slice(0, 24), mode: b.mode === 'creative' ? 'creative' : 'survival' }) }));
           delete out.seed;
         }
       } else if (p === '/api/worlds/join' && req.method === 'POST') out = await lobby.joinByInvite(tok, String((await body(req)).inviteCode ?? ''));
@@ -91,7 +105,7 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
         const b = await body(req);
         const worldId = String(b.worldId ?? '');
         if (!/^[a-f0-9]{16}$/.test(worldId)) return json({ error: 'NOT_FOUND' }, 404, cors);
-        const r = await env.WORLD.get(env.WORLD.idFromName(worldId)).fetch(new Request(`https://world/report-context?slot=${Number(b.targetPlayerId) | 0}`));
+        const r = await world(worldId).fetch(new Request(`https://world/report-context?slot=${Number(b.targetPlayerId) | 0}`));
         if (!r.ok) return json({ error: 'TARGET_GONE' }, 404, cors);
         out = await lobby.createReport(tok, worldId, (await r.json()) as any, String(b.reason ?? '').slice(0, 200));
       }
@@ -102,5 +116,6 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
   } catch (e) {
     if (e instanceof ApiError) return json({ error: e.code }, e.status, cors); // with CORS, so the page can show the reason
     throw e;
+  }
   }
 }

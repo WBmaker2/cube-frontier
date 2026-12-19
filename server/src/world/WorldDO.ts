@@ -17,6 +17,8 @@ export class WorldDO extends DurableObject<Env> {
   private systems: ReturnType<typeof installGameplay> | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private wsMsgs = 0;
+  /** Calls this object makes to the lobby, reported with the message count (each is a billed request). */
+  private lobbyCalls = 0;
   private lastUsageReport = Date.now();
   private conns = new Map<WebSocket, string>();
   private nextId = 0;
@@ -37,7 +39,7 @@ export class WorldDO extends DurableObject<Env> {
       worldId: this.persist.meta('id') ?? '', seed: Number(seed), ownerKey: this.persist.meta('owner') ?? '',
       persist: this.persist, now: () => Date.now(), mode: (this.persist.meta('mode') as GameMode) ?? 'survival', pvp: this.persist.meta('pvp') === '1',
     });
-    this.systems = installGameplay(this.core, { env: this.env, persist: this.persist, worldId: this.persist.meta('id') ?? '' });
+    this.systems = installGameplay(this.core, { env: this.env, persist: this.persist, worldId: this.persist.meta('id') ?? '', countCall: () => { this.lobbyCalls++; } });
     return this.core;
   }
 
@@ -132,10 +134,10 @@ export class WorldDO extends DurableObject<Env> {
   /** Every minute: incoming WebSocket messages go to the lobby's usage counter (÷ 20 there). */
   private reportUsage() {
     this.lastUsageReport = Date.now();
-    const n = this.wsMsgs; this.wsMsgs = 0;
-    if (!n) return;
+    const n = this.wsMsgs, calls = this.lobbyCalls; this.wsMsgs = 0; this.lobbyCalls = 0;
+    if (!n && !calls) return;
     const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')) as any;
-    this.ctx.waitUntil(Promise.resolve(lobby.recordWs(n)).catch(() => {}));
+    this.ctx.waitUntil(Promise.resolve(lobby.recordWs(n, calls)).catch(() => {}));
   }
 
   /** Chat lines are deleted 7 days after they were written, by alarm (design §7.2). */
@@ -153,6 +155,7 @@ export class WorldDO extends DurableObject<Env> {
     const id = this.persist.meta('id');
     if (!id || !this.core) return;
     const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')) as any;
+    this.lobbyCalls++;
     this.ctx.waitUntil(Promise.resolve(lobby.presence(id, this.core.onlineCount)).catch(() => {}));
   }
 }

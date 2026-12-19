@@ -19,6 +19,7 @@ function env() {
   return { e, core, worldCalls };
 }
 
+const recorded: number[] = [];
 // Same surface as LobbyDO's RPC methods.
 function lobbyApi(core: LobbyCore) {
   return {
@@ -30,7 +31,7 @@ function lobbyApi(core: LobbyCore) {
     joinByInvite: async (t: string, c: string) => { const p = await core.auth(t); return p ? core.joinByInvite(p, c) : { error: 'BAD_TOKEN' }; },
     authorizeWs: async (t: string, w: string) => { const p = await core.auth(t); if (!p) return { ok: false, code: 'BAD_TOKEN' }; const r = core.authorizeJoin(p, w); return r.ok ? { ...r, playerId: p.id, nickname: p.nickname } : r; },
     usageGate: async () => 'ok',
-    record: async () => {},
+    record: async (n: number) => { recorded.push(n); },
   };
 }
 
@@ -106,4 +107,19 @@ test('POST /api/reports attaches the world chat context and stores an open repor
   expect(reports[0].ctx.targetKey).toBe('p2');
   expect(reports[0].ctx.lines.length).toBe(1);
   expect(reports[0].reason).toBe('욕설');
+});
+
+test('usage counts every Durable Object call an API request makes, plus the record call', async () => {
+  const { e } = env();
+  const p = await (await handleRequest(post('/api/players', { nickname: '바위토끼' }), e)).json() as any;
+  recorded.length = 0;
+  await handleRequest(post('/api/worlds', { name: '마을', mode: 'survival' }, p.token), e);
+  // lobby.createWorld + lobby.me + world /init + lobby.record
+  expect(recorded).toEqual([4]);
+  recorded.length = 0;
+  const w = (await (await handleRequest(get('/api/worlds', p.token), e)).json() as any).worlds[0];
+  recorded.length = 0;
+  await handleRequest(get(`/ws/${w.worldId}?token=${p.token}`, undefined, { Upgrade: 'websocket' }), e);
+  // usageGate + authorizeWs + world /ws + record
+  expect(recorded).toEqual([4]);
 });

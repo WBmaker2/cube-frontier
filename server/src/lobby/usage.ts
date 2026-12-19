@@ -26,6 +26,8 @@ export class Usage {
     this.store.save(JSON.stringify(this.s));
   }
   recordWsMessages(messages: number, now: number) { this.record(messages / 20, now); }
+  /** A world's periodic report: its WebSocket messages (÷ 20), the lobby calls it made, and the report call itself. */
+  recordWorldReport(messages: number, calls: number, now: number) { this.record(messages / 20 + Math.max(0, calls) + 1, now); }
   today(now: number) { this.roll(now); return Math.round(this.s.today); }
   month(now: number) { this.roll(now); return Math.round(this.s.monthTotal); }
   status(cfg: UsageCfg, now: number): 'ok' | 'warn' | 'block' {
