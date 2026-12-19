@@ -32,7 +32,7 @@ export type ServerMsg =
   | { t: S.Inv; slots: (Stack | null)[] }
   | { t: S.Chat; from: string; text: string; system: boolean }
   | { t: S.Error; code: ErrorCode | string }
-  | { t: S.Stats; hp: number; stamina: number }
+  | { t: S.Stats; hp: number; stamina: number; air: number }
   | { t: S.PlayerInfo; id: number; name: string; left: boolean }
   | { t: S.Correct; x: number; y: number; z: number }
   | { t: S.Container; x: number; y: number; z: number; slots: (Stack | null)[] };
@@ -149,7 +149,7 @@ export function encodeServer(m: ServerMsg): ArrayBuffer {
     case S.Inv: writeSlots(w, m.slots); break;
     case S.Chat: w.str(m.from).str(m.text).u8(m.system ? 1 : 0); break;
     case S.Error: w.str(m.code); break;
-    case S.Stats: w.u8(m.hp).u8(m.stamina); break;
+    case S.Stats: w.u8(m.hp).u8(m.stamina).u8(m.air); break;
     case S.PlayerInfo: w.u8(m.id).str(m.name).u8(m.left ? 1 : 0); break;
     case S.Correct: w.f32(m.x).f32(m.y).f32(m.z); break;
     case S.Container: w.i16(m.x).i16(m.y).i16(m.z); writeSlots(w, m.slots); break;
@@ -171,7 +171,7 @@ export function decodeServer(buf: ArrayBuffer): ServerMsg | null {
       case S.Inv: m = { t, slots: readSlots(r) }; break;
       case S.Chat: m = { t, from: r.str(), text: r.str(), system: !!r.u8() }; break;
       case S.Error: m = { t, code: r.str() }; break;
-      case S.Stats: m = { t, hp: r.u8(), stamina: r.u8() }; break;
+      case S.Stats: m = { t, hp: r.u8(), stamina: r.u8(), air: r.u8() }; break;
       case S.PlayerInfo: m = { t, id: r.u8(), name: r.str(), left: !!r.u8() }; break;
       case S.Correct: m = { t, x: r.f32(), y: r.f32(), z: r.f32() }; break;
       case S.Container: m = { t, x: r.i16(), y: r.i16(), z: r.i16(), slots: readSlots(r) }; break;

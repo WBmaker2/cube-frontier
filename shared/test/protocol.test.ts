@@ -55,7 +55,7 @@ test('server messages round trip', () => {
     { t: S.Inv, slots: [null, { item: 300, count: 1, durability: 59 }, { item: 2, count: 64 }] },
     { t: S.Chat, from: '토끼', text: '안녕', system: false },
     { t: S.Error, code: 'WORLD_FULL' },
-    { t: S.Stats, hp: 10, stamina: 7 },
+    { t: S.Stats, hp: 10, stamina: 7, air: 4 },
     { t: S.PlayerInfo, id: 2, name: '바위', left: false },
     { t: S.Correct, x: 1, y: 2, z: 3 },
   ];

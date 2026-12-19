@@ -140,3 +140,19 @@ test('a player saved dead (left on the death screen) comes back alive at spawn',
   expect(p.pos).toEqual([...w.core.spawn]);
   expect(a.conn.last(S.Welcome)?.spawn).toEqual(p.pos);
 });
+
+test('holding breath: 10 s of air under water, then 1 hp per second; air comes back on land', () => {
+  const w = setup();
+  const a = join(w.core, 'a');
+  for (let y = 60; y <= 63; y++) w.core.setBlock(500, y, 500, Block.Water);
+  w.core.teleport(a.conn.id, [500.5, 60, 500.5]);
+  const p = player(w.core);
+  tick(w, 9_000);
+  expect(p.stats.hp).toBe(10);
+  expect(a.conn.last(S.Stats)?.air).toBeLessThanOrEqual(1);
+  tick(w, 3_000);
+  expect(p.stats.hp).toBe(8);
+  for (let y = 60; y <= 63; y++) w.core.setBlock(500, y, 500, Block.Air);
+  tick(w, 5_000);
+  expect(a.conn.last(S.Stats)?.air).toBe(10);
+});

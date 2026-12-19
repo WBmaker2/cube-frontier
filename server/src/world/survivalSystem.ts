@@ -22,10 +22,11 @@ export function installSurvival(core: WorldCore) {
   const saveChests = () => persist.setMeta('soulChests', JSON.stringify(chests));
   const lastSent = new WeakMap<PlayerState, string>();
   const regen = new WeakMap<PlayerState, number>();
+  const drown = new WeakMap<PlayerState, number>();
   let lastTick = core.now;
   const survival = () => core.mode === 'survival';
   const statsChanged = (p: PlayerState) => {
-    const k = `${Math.ceil(p.stats.hp)},${Math.ceil(p.stats.stamina)}`;
+    const k = `${Math.ceil(p.stats.hp)},${Math.ceil(p.stats.stamina)},${Math.ceil(p.air - 1e-6)}`;
     if (lastSent.get(p) !== k) { lastSent.set(p, k); core.sendStats(p); }
   };
   const feetBlock = (p: PlayerState, dy = 0) => core.blockAt(Math.floor(p.pos[0]), Math.floor(p.pos[1] + dy), Math.floor(p.pos[2]));
@@ -110,6 +111,11 @@ export function installSurvival(core: WorldCore) {
           p.mudMs += dt;
           while (p.mudMs >= 1000 && !p.dead) { p.mudMs -= 1000; core.damage(p, MUD_DPS, 'mud'); }
         } else p.mudMs = 0;
+        // Breath: head (feet + 1.6) in water uses 1 air/s; at 0, 1 hp/s. On air it comes back 2/s.
+        if (core.blockAt(Math.floor(p.pos[0]), Math.floor(p.pos[1] + 1.6), Math.floor(p.pos[2])) === Block.Water) {
+          p.air = Math.max(0, p.air - dt / 1000);
+          if (p.air <= 1e-6) { let acc = (drown.get(p) ?? 0) + dt; while (acc >= 1000 && !p.dead) { acc -= 1000; core.damage(p, 1, 'drown'); } drown.set(p, acc); }
+        } else { p.air = Math.min(10, p.air + (2 * dt) / 1000); drown.set(p, 0); }
         if (p.flags & MOVE_SPRINT && p.stats.stamina > 0) p.stats.stamina = Math.max(0, p.stats.stamina - (staminaCost('sprint') * dt) / 1000);
         if (p.stats.hp < MAX_HP && p.stats.stamina >= 6) {
           const r = (regen.get(p) ?? 0) + dt;

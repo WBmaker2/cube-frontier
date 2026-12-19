@@ -10,13 +10,14 @@ export class Hud {
   root = h('div');
   private hot = h('div', { class: 'hotbar' });
   private bars = h('div', { class: 'bars' });
-  private hp = h('i'); private st = h('i');
+  private hp = h('i'); private st = h('i'); private air = h('i');
+  private airBar = h('div', { class: 'bar air', hidden: true }, this.air);
   private info = h('div', { class: 'info' });
   private toastEl: HTMLElement | null = null;
   private iconCache = new Map<number, HTMLCanvasElement>();
 
   constructor(parent: HTMLElement, private atlas: { meta: AtlasMeta; image: TexImageSource | ImageData }) {
-    this.bars.append(h('div', { class: 'bar hp' }, this.hp), h('div', { class: 'bar st' }, this.st));
+    this.bars.append(h('div', { class: 'bar hp' }, this.hp), h('div', { class: 'bar st' }, this.st), this.airBar);
     this.root.append(h('div', { class: 'crosshair' }), this.hot, this.bars, this.info);
     parent.append(this.root);
     this.setStats(10, 10);
@@ -59,9 +60,12 @@ export class Hud {
     return copy;
   }
 
-  setStats(hp: number, stamina: number) {
+  /** Air (0-10) shows only while it is below full, i.e. under water. */
+  setStats(hp: number, stamina: number, air = 10) {
     this.hp.style.width = `${(hp / 10) * 100}%`;
     this.st.style.width = `${(stamina / 10) * 100}%`;
+    this.airBar.hidden = air >= 10;
+    this.air.style.width = `${(Math.max(0, air) / 10) * 100}%`;
   }
   setInfo(lines: string[]) { clear(this.info); lines.forEach((l) => this.info.append(h('div', {}, l))); }
   toast(text: string, ms = 2500) {

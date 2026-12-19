@@ -24,7 +24,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1b1e;font-family:sy
 .slot canvas{width:26px;height:26px;image-rendering:pixelated}
 .bars{position:fixed;left:236px;bottom:30px;width:180px;pointer-events:none}
 .bar{height:8px;border-radius:4px;background:rgba(0,0,0,.4);margin:6px 0;overflow:hidden}
-.bar>i{display:block;height:100%}.bar.hp>i{background:#e35d6a}.bar.st>i{background:var(--amber)}
+.bar>i{display:block;height:100%}.bar.hp>i{background:#e35d6a}.bar.st>i{background:var(--amber)}.bar.air>i{background:#5ab4e8}.bar[hidden]{display:none}
 .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--panel);padding:8px 14px;border-radius:10px;font-size:14px;pointer-events:none}
 .info{position:fixed;right:10px;top:8px;font-size:12px;opacity:.7;pointer-events:none;text-align:right}
 .invpanel{position:fixed;inset:0;display:flex;gap:18px;align-items:flex-start;justify-content:center;padding:6vh 16px;background:rgba(6,16,20,.55);overflow:auto}

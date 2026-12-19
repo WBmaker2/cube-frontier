@@ -19,6 +19,8 @@ export interface PlayerState {
   dead: boolean; fallPeak: number | null; mudMs: number; lastHitAt: number; mutedUntil: number;
   /** Movement checks: metres left this second, height gained since last support, time airborne. */
   moveBudget: number; airRise: number; airMs: number;
+  /** Breath under water, 0..10 (drowning, design §3.5). */
+  air: number;
 }
 
 const DELTA_RADIUS = 8; // sub columns
@@ -114,7 +116,7 @@ export class WorldCore {
       sentCols: new Set(), badMsgs: 0, lastChatAt: 0,
       inventory: rec?.inventory ?? [], stats: rec?.stats ?? { hp: 10, stamina: 10 },
       dead: false, fallPeak: null, mudMs: 0, lastHitAt: 0, mutedUntil: who.mutedUntil ?? 0,
-      moveBudget: 0, airRise: 0, airMs: 0,
+      moveBudget: 0, airRise: 0, airMs: 0, air: 10,
     };
     this.players.set(conn.id, p);
     this.resetMovement(p);
@@ -326,7 +328,7 @@ export class WorldCore {
   }
 
   // ---------- health ----------
-  sendStats(p: PlayerState) { this.send(p, { t: S.Stats, hp: Math.max(0, Math.ceil(p.stats.hp)), stamina: Math.max(0, Math.ceil(p.stats.stamina)) }); }
+  sendStats(p: PlayerState) { this.send(p, { t: S.Stats, hp: Math.max(0, Math.ceil(p.stats.hp)), stamina: Math.max(0, Math.ceil(p.stats.stamina)), air: Math.max(0, Math.ceil(p.air - 1e-6)) }); }
   allowSprint(p: PlayerState) { return p.stats.stamina > 0; }
   /** Applies damage (survival only). At 0 hp the player dies: hooks.onDeath runs, then the player waits for Respawn. */
   damage(p: PlayerState, n: number, cause: string) {
@@ -338,7 +340,7 @@ export class WorldCore {
   respawn(p: PlayerState) {
     if (!p.dead) return;
     p.dead = false; p.stats.hp = 10; p.stats.stamina = Math.max(p.stats.stamina, 5);
-    p.pos = [...this.spawn]; p.fallPeak = null; p.mudMs = 0; this.resetMovement(p);
+    p.pos = [...this.spawn]; p.fallPeak = null; p.mudMs = 0; p.air = 10; this.resetMovement(p);
     this.send(p, { t: S.Correct, x: p.pos[0], y: p.pos[1], z: p.pos[2] });
     this.sendStats(p); this.sendNearbyDeltas(p);
   }

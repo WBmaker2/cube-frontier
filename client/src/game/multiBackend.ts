@@ -16,7 +16,7 @@ export class MultiBackend implements GameBackend {
   game!: Game;
   selected = 0;
   inventory: (Stack | null)[] = [];
-  stats = { hp: 10, stamina: 10 };
+  stats = { hp: 10, stamina: 10, air: 10 };
   creative = false; pvp = false; isOwner = false;
   readonly remotes = new RemotePlayers();
   readonly mobs = new RemoteMobs();
@@ -46,7 +46,7 @@ export class MultiBackend implements GameBackend {
     net.on(S.PlayerInfo, (m) => this.remotes.setInfo(m.id, m.name, m.left));
     net.on(S.Time, (m) => this.setClock(m.now, m.epoch));
     net.on(S.Inv, (m) => { this.inventory = m.slots; this.listeners.inv?.(); });
-    net.on(S.Stats, (m) => { this.stats = { hp: m.hp, stamina: m.stamina }; this.listeners.stats?.(); });
+    net.on(S.Stats, (m) => { this.stats = { hp: m.hp, stamina: m.stamina, air: m.air }; this.listeners.stats?.(); });
     net.on(S.Chat, (m) => this.listeners.chat?.(m.from, m.text, m.system));
     net.on(S.Correct, (m) => { if (this.game) { this.game.player.body.pos = [m.x, m.y, m.z]; this.game.player.body.vel = [0, 0, 0]; } });
     net.on('error', (c) => this.listeners.error?.(c));

@@ -45,7 +45,7 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
   b.listeners.stats = () => {
     if (b.stats.hp < lastHp) { sfx.play('hurt'); game.shake(); }
     lastHp = b.stats.hp;
-    hud.setStats(b.stats.hp, b.stats.stamina);
+    hud.setStats(b.stats.hp, b.stats.stamina, b.stats.air);
     if (b.stats.hp <= 0 && !b.creative && !deathEl) {
       game.input.enabled = false; document.exitPointerLock?.();
       deathEl = h('div', { class: 'screen death' }, h('div', { class: 'card' },
