@@ -1,0 +1,95 @@
+import * as THREE from 'three';
+import { Block } from '@shared/blocks';
+import { C, S, type Stack } from '@shared/protocol';
+import { decodeDelta, applyDelta, type SubDelta } from '@shared/delta';
+import { toSub, subKey } from '@shared/coords';
+import type { Game, GameBackend } from './game';
+import type { Action } from '../player/input';
+import { NetClient } from '../net/netClient';
+import { RemotePlayers } from '../render/entities';
+
+const DAY = 20 * 60_000, LIGHT = 13 * 60_000;
+
+/** Multiplayer backend: predicted local edits, authoritative server state. */
+export class MultiBackend implements GameBackend {
+  game!: Game;
+  selected = 0;
+  inventory: (Stack | null)[] = [];
+  stats = { hp: 10, stamina: 10 };
+  creative = false; pvp = false; isOwner = false;
+  readonly remotes = new RemotePlayers();
+  private deltas = new Map<string, SubDelta>();
+  private clock = { serverNow: 0, at: 0, epoch: 0 };
+  listeners: { inv?: () => void; stats?: () => void; chat?: (from: string, text: string, system: boolean) => void; error?: (code: string) => void; status?: (s: string) => void } = {};
+
+  constructor(readonly net: NetClient) {
+    net.on(S.SubDelta, (m) => {
+      const d = decodeDelta(m.data); if (!d) return;
+      const k = subKey(m.cx, m.cy, m.cz);
+      this.deltas.set(k, d);
+      const sub = this.game?.world.store.getSub(m.cx, m.cy, m.cz);
+      if (sub) for (const [i, b] of d) {
+        const x = m.cx * 16 + (i & 15), y = m.cy * 16 + (i >> 8), z = m.cz * 16 + ((i >> 4) & 15);
+        this.game.world.store.set(x, y, z, b as Block);
+      }
+    });
+    net.on(S.BlockSet, (m) => {
+      const { cx, cy, cz, i } = toSub(m.x, m.y, m.z);
+      const k = subKey(cx, cy, cz);
+      const d = this.deltas.get(k) ?? new Map(); d.set(i, m.block); this.deltas.set(k, d);
+      this.game?.world.store.set(m.x, m.y, m.z, m.block as Block);
+    });
+    net.on(S.Players, (m) => { const now = performance.now(); for (const p of m.list) this.remotes.push(now, p.id, p); });
+    net.on(S.PlayerInfo, (m) => this.remotes.setInfo(m.id, m.name, m.left));
+    net.on(S.Time, (m) => this.setClock(m.now, m.epoch));
+    net.on(S.Inv, (m) => { this.inventory = m.slots; this.listeners.inv?.(); });
+    net.on(S.Stats, (m) => { this.stats = { hp: m.hp, stamina: m.stamina }; this.listeners.stats?.(); });
+    net.on(S.Chat, (m) => this.listeners.chat?.(m.from, m.text, m.system));
+    net.on(S.Correct, (m) => { if (this.game) { this.game.player.body.pos = [m.x, m.y, m.z]; this.game.player.body.vel = [0, 0, 0]; } });
+    net.on('error', (c) => this.listeners.error?.(c));
+    net.on('close', () => this.listeners.status?.('연결이 끊겼어요. 다시 연결하는 중…'));
+    net.on('open', () => this.listeners.status?.(''));
+  }
+
+  setClock(now: number, epoch: number) { this.clock = { serverNow: now, at: performance.now(), epoch }; }
+  serverNow() { return this.clock.serverNow + (performance.now() - this.clock.at); }
+
+  /** Overlay server deltas on generated terrain. */
+  transform(cx: number, cy: number, cz: number, data: Uint8Array) {
+    const d = this.deltas.get(subKey(cx, cy, cz));
+    return d ? applyDelta(data, d) : data;
+  }
+
+  heldItem() { return this.inventory[this.selected]?.item ?? null; }
+
+  breakBlock(x: number, y: number, z: number) {
+    this.net.send({ t: C.BlockReq, op: 0, x, y, z, block: 0, slot: this.selected });
+    this.game.world.store.set(x, y, z, Block.Air); // prediction; server echoes or corrects
+  }
+  placeBlock(x: number, y: number, z: number) {
+    const item = this.heldItem();
+    if (item == null || item >= 256) return;
+    this.net.send({ t: C.BlockReq, op: 1, x, y, z, block: item, slot: this.selected });
+    this.game.world.store.set(x, y, z, item as Block);
+  }
+  onHotbar(i: number) { this.selected = Math.max(0, Math.min(7, i)); this.listeners.inv?.(); }
+  onHotbarScroll(d: 1 | -1) { this.selected = (this.selected + d + 8) % 8; this.listeners.inv?.(); }
+  onAction(game: Game, a: Action) { if (a === 'fly' && this.creative) game.player.fly = !game.player.fly; this.actionHook?.(a); }
+  actionHook?: (a: Action) => void;
+
+  timeOfDay() {
+    const m = (((this.serverNow() - this.clock.epoch) % DAY) + DAY) % DAY;
+    return m < LIGHT ? { phase: 'day' as const, t: m / LIGHT } : { phase: 'night' as const, t: (m - LIGHT) / (DAY - LIGHT) };
+  }
+
+  tick(game: Game) {
+    this.game = game;
+    const p = game.player.body.pos;
+    const flags = (game.player.fly ? 4 : 0) | (game.player.body.onGround ? 2 : 0);
+    this.net.sendMove({ x: p[0], y: p[1], z: p[2], yaw: game.input.yaw, pitch: game.input.pitch, flags });
+    this.remotes.update(performance.now());
+  }
+
+  attach(scene: THREE.Scene) { scene.add(this.remotes.group); }
+  dispose() { this.net.close(); }
+}
