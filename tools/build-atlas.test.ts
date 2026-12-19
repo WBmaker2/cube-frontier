@@ -28,3 +28,15 @@ test('non-16x16 tile is rejected', () => {
   tile(join(src, 'bad.png'), 17, 16);
   expect(() => buildAtlas(src, out)).toThrow(/16x16/);
 });
+
+test('palette option snaps every pixel to the nearest art-guide colour', async () => {
+  const { ART_PALETTE } = await import('./palette');
+  const src = mkdtempSync(join(tmpdir(), 'tiles-')), out = mkdtempSync(join(tmpdir(), 'atlas-'));
+  tile(join(src, 'odd.png'), 16, 16, [123, 87, 61]);
+  buildAtlas(src, out, { palette: ART_PALETTE });
+  const png = PNG.sync.read(readFileSync(join(out, 'atlas.png')));
+  const px = [...png.data.subarray(0, 3)];
+  expect(ART_PALETTE.some((c) => c[0] === px[0] && c[1] === px[1] && c[2] === px[2])).toBe(true);
+  expect(ART_PALETTE.length).toBeGreaterThanOrEqual(16);
+  expect(ART_PALETTE.length).toBeLessThanOrEqual(32);
+});

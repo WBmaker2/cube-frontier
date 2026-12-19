@@ -3,6 +3,7 @@ import type { MultiBackend } from '../game/multiBackend';
 import type { Hud } from './hud';
 import { InventoryPanel } from './inventoryPanel';
 import { h } from './dom';
+import { sfx } from '../audio';
 import { ChatBox, parseChatInput, CHAT_HELP } from './chat';
 import { api, errorText } from '../net/api';
 import { stationsNear } from '@shared/recipes';
@@ -29,7 +30,7 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
   const panel = new InventoryPanel(ui, {
     icon: (item) => hud.icon(item),
     onMove: (f, t) => b.moveSlot(f, t),
-    onCraft: (id) => b.craft(id),
+    onCraft: (id) => { b.craft(id); sfx.play('craft'); },
     onClose: () => toggle(false),
   });
   const toggle = (open = !panel.open) => {
@@ -39,7 +40,10 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
   const refresh = () => { hud.setHotbar(b.inventory.slice(0, 8), b.selected); panel.update(b.inventory, near()); };
   b.listeners.inv = refresh;
   let deathEl: HTMLElement | null = null;
+  let lastHp = b.stats.hp;
   b.listeners.stats = () => {
+    if (b.stats.hp < lastHp) sfx.play('hurt');
+    lastHp = b.stats.hp;
     hud.setStats(b.stats.hp, b.stats.stamina);
     if (b.stats.hp <= 0 && !b.creative && !deathEl) {
       game.input.enabled = false; document.exitPointerLock?.();

@@ -1,3 +1,4 @@
+import { sfx } from '../audio';
 import * as THREE from 'three';
 import { Block } from '@shared/blocks';
 import { WorldView } from './worldView';
@@ -55,8 +56,8 @@ export class Game {
     this.highlight.visible = false;
     this.scene.add(this.highlight);
     this.player = new PlayerController(opts.spawn, this.camera, this.world.store, {
-      breakBlock: (x, y, z) => this.backend.breakBlock(x, y, z),
-      placeBlock: (x, y, z, f) => this.backend.placeBlock(x, y, z, f),
+      breakBlock: (x, y, z) => { this.backend.breakBlock(x, y, z); sfx.play('break'); },
+      placeBlock: (x, y, z, f) => { this.backend.placeBlock(x, y, z, f); sfx.play('place'); },
       heldItem: () => this.backend.heldItem(),
       use: (x, y, z) => this.backend.use?.(x, y, z) ?? false,
     });

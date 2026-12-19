@@ -15,6 +15,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+      - run: npm run check-assets
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
