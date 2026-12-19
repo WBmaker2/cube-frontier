@@ -4,7 +4,7 @@ import { ALL_TILE_NAMES, tileName } from './tiles';
 import type { TileLookup } from './mesher';
 
 export type AtlasMeta = { tile: number; size: number; tiles: Record<string, [number, number]> };
-export type Atlas = { meta: AtlasMeta; pixels: Uint8ClampedArray };
+export type Atlas = { meta: AtlasMeta; pixels: Uint8ClampedArray<ArrayBuffer> };
 
 type RGB = [number, number, number];
 type Style =
