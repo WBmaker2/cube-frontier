@@ -23,7 +23,7 @@ async function setup() {
   const svc = new AdminService({
     lobby, reports, usage, auth, now: () => now, passwordHash: () => hash,
     usageCfg: () => ({ plan: 'free', dailyFree: 100_000, monthlyPaid: 1_000_000, warnPct: 80, blockPct: 90 }),
-    world: async (id, path, body) => { worldCalls.push(`${id}${path}${body ? ' ' + JSON.stringify(body) : ''}`); return new Response(path === '/backup' ? JSON.stringify({ meta: { id }, deltas: [], players: [] }) : '{"ok":true}'); },
+    world: async (id, path, body) => { worldCalls.push(`${id}${path}${body ? ' ' + JSON.stringify(body) : ''}`); return new Response(path === '/backup' ? JSON.stringify({ meta: { id }, deltas: [], players: [] }) : path === '/players' ? JSON.stringify({ players: [{ name: '토끼', x: 1, y: 70, z: 2, spectator: false }] }) : '{"ok":true}'); },
   });
   svc.migrate();
   const e: any = {
@@ -154,4 +154,40 @@ test('audit IP addresses are blanked after 30 days; the action stays', async () 
   expect(old.map((r) => r.action)).toContain('world.lock');
   expect(old.every((r) => r.ip === '')).toBe(true);
   expect(rows.find((r) => r.at >= Date.parse('2026-12-20T00:00:00Z'))?.ip).toBe('9.9.9.9'); // today's login keeps its IP
+});
+
+const audits = async (s: Awaited<ReturnType<typeof setup>>) => (((await (await s.req('GET', '/admin/audit', undefined, await s.login())).json()) as any).entries as any[]).map((r) => r.action);
+
+test('players lists the people in a world; announce sends a banner; both are audited', async () => {
+  const s = await setup();
+  const t = await s.login();
+  const id = s.world.worldId;
+  const r = await (await s.req('GET', `/admin/worlds/${id}/players`, undefined, t)).json() as any;
+  expect(r.players).toEqual([{ name: '토끼', x: 1, y: 70, z: 2, spectator: false }]);
+  expect((await s.req('POST', `/admin/worlds/${id}/announce`, { text: '  ' }, t)).status).toBe(400);
+  expect((await s.req('POST', `/admin/worlds/${id}/announce`, { text: '곧 끝나요' }, t)).status).toBe(200);
+  expect(s.worldCalls).toContain(`${id}/control {"action":"notice","arg":"곧 끝나요"}`);
+  expect(await audits(s)).toEqual(expect.arrayContaining(['world.players', 'world.announce']));
+});
+
+test('restore accepts a backup of the same world (even over 32 KB) and refuses another world', async () => {
+  const s = await setup();
+  const t = await s.login();
+  const id = s.world.worldId;
+  const other = { meta: { id: 'ffffffffffffffff' }, deltas: [], players: [] };
+  const r1 = await s.req('POST', `/admin/worlds/${id}/restore`, { backup: other }, t);
+  expect(r1.status).toBe(400);
+  expect(((await r1.json()) as any).error).toBe('WRONG_WORLD');
+  expect((await s.req('POST', `/admin/worlds/${id}/restore`, { backup: { meta: { id } } }, t)).status).toBe(400); // not a backup file
+  const big = { meta: { id, name: '모험 섬' }, deltas: [{ k: '0,4,0', d: Array.from({ length: 6000 }, (_, i) => [i, 3]) }], players: [] };
+  const r2 = await s.req('POST', `/admin/worlds/${id}/restore`, { backup: big }, t);
+  expect(r2.status).toBe(200);
+  expect(s.worldCalls.some((c) => c.startsWith(`${id}/restore `))).toBe(true);
+  expect(await audits(s)).toContain('world.restore');
+});
+
+test('other admin routes still refuse bodies over 32 KB', async () => {
+  const s = await setup();
+  const t = await s.login();
+  expect((await s.req('POST', `/admin/worlds/${s.world.worldId}/announce`, { text: 'a'.repeat(40_000) }, t)).status).toBe(413);
 });

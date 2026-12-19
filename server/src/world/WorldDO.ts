@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from '../env';
 import { WorldCore, type GameMode } from './WorldCore';
-import { SqlPersist } from './persistence';
+import { SqlPersist, type WorldBackup } from './persistence';
 import type { Conn } from './session';
 import { installGameplay } from './gameplay';
 import { S } from '../../../shared/src/protocol';
@@ -72,11 +72,23 @@ export class WorldDO extends DurableObject<Env> {
     }
     if (url.pathname === '/control' && req.method === 'POST') return this.control((await req.json()) as { action: string; arg?: string });
     if (url.pathname === '/backup') {
-      this.core && this.persist.flush();
-      const meta: Record<string, string | null> = {};
-      for (const k of ['id', 'name', 'seed', 'owner', 'mode', 'pvp', 'createdAt', 'lastActiveAt', 'spawn', 'epoch']) meta[k] = this.persist.meta(k);
-      const deltas = this.persist.allSubKeys().map((k) => { const [cx, cy, cz] = k.split(',').map(Number); return { k, d: [...this.persist.loadSub(cx, cy, cz)] }; });
-      return Response.json({ meta, deltas, players: this.persist.allPlayers() });
+      // Players online right now are saved first so the file has their latest inventory.
+      if (this.core) for (const p of this.core.players.values()) this.core.savePlayer(p);
+      return Response.json(this.persist.exportBackup());
+    }
+    if (url.pathname === '/players') {
+      this.getCore();
+      return Response.json({ players: this.systems?.room.positions() ?? [] });
+    }
+    if (url.pathname === '/restore' && req.method === 'POST') {
+      const b = (await req.json()) as WorldBackup;
+      if (b?.meta?.id !== this.persist.meta('id')) return Response.json({ error: 'WRONG_WORLD' }, { status: 400 });
+      const core = this.core;
+      if (core) for (const id of [...core.players.keys()]) core.kick(id, 'RESTORED');
+      if (this.timer) { clearInterval(this.timer); this.timer = null; }
+      this.core = null; this.systems = null; // dropped without a flush: the backup replaces everything
+      if (!this.persist.importBackup(b)) return Response.json({ error: 'BAD_BACKUP' }, { status: 400 });
+      return Response.json({ ok: true });
     }
     return new Response('not found', { status: 404 });
   }
@@ -93,6 +105,7 @@ export class WorldDO extends DurableObject<Env> {
         this.core = null; this.systems = null;
         this.persist.migrate(); // tables exist again for any later request
         break;
+      case 'notice': if (core && b.arg) this.systems?.room.notice(b.arg); break;
       case 'chatOff': this.persist.setMeta('chatOff', b.arg === '1' ? '1' : '0'); break;
       case 'mute': if (core) { const m = JSON.parse(b.arg ?? '{}') as { key: string; until: number }; for (const p of core.players.values()) if (p.key === m.key) { p.mutedUntil = m.until; core.send(p, { t: S.Chat, from: '', text: '관리자가 잠시 채팅을 막았어요.', system: true }); } } break;
       case 'warn': if (core) for (const p of core.players.values()) if (p.key === b.arg) core.send(p, { t: S.Chat, from: '', text: '관리자 경고: 친구들에게 친절하게 말해 주세요. 계속되면 채팅이 막힐 수 있어요.', system: true }); break;

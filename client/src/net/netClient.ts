@@ -1,7 +1,7 @@
 import { C, S, encodeClient, decodeServer, type ClientMsg, type ServerMsg } from '@shared/protocol';
 
 export const BACKOFF_MS = [1000, 2000, 4000, 8000, 15000];
-const FATAL = new Set(['WORLD_FULL', 'BAD_INVITE', 'BANNED', 'MAINTENANCE', 'QUOTA', 'ARCHIVED', 'BAD_TOKEN', 'KICKED', 'LOCKED']);
+const FATAL = new Set(['WORLD_FULL', 'BAD_INVITE', 'BANNED', 'MAINTENANCE', 'QUOTA', 'ARCHIVED', 'BAD_TOKEN', 'KICKED', 'LOCKED', 'RESTORED']);
 const MOVE_INTERVAL = 100;
 
 type Handler<T> = (m: T) => void;

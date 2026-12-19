@@ -69,4 +69,50 @@ export class SqlPersist implements WorldPersist {
   setMeta(key: string, value: string) { this.sql.exec('INSERT OR REPLACE INTO world_meta (key, value) VALUES (?, ?)', key, value); }
   allSubKeys() { return this.sql.exec('SELECT cx, cy, cz FROM chunk_delta').toArray().map((r) => `${r.cx},${r.cy},${r.cz}`); }
   allPlayers(): PlayerRecord[] { return this.sql.exec('SELECT id FROM player').toArray().map((r) => this.loadPlayer(String(r.id))!); }
+
+  /** Whole world as JSON-friendly data (admin backup). The chat log is left out. */
+  exportBackup(): WorldBackup {
+    this.flush();
+    const meta: Record<string, string | null> = {};
+    for (const k of BACKUP_META) meta[k] = this.meta(k);
+    const deltas = this.allSubKeys().map((k) => { const [cx, cy, cz] = k.split(',').map(Number); return { k, d: [...this.loadSub(cx, cy, cz)] as [number, number][] }; });
+    return { meta, deltas, players: this.allPlayers() };
+  }
+
+  /** Replaces everything with a backup. Checks the whole file first; returns false (changing nothing) if any part is malformed. */
+  importBackup(b: WorldBackup): boolean {
+    if (!validBackup(b)) return false;
+    this.queued.clear();
+    this.sql.exec('DELETE FROM chunk_delta');
+    this.sql.exec('DELETE FROM player');
+    this.sql.exec('DELETE FROM world_meta');
+    for (const [k, v] of Object.entries(b.meta)) if (v != null && BACKUP_META.includes(k)) this.setMeta(k, String(v));
+    for (const { k, d } of b.deltas) {
+      if (!d.length) continue;
+      const [cx, cy, cz] = k.split(',').map(Number);
+      this.sql.exec('INSERT OR REPLACE INTO chunk_delta (cx, cy, cz, data, updated_at) VALUES (?, ?, ?, ?, ?)', cx, cy, cz, toBuf(encodeDelta(new Map(d))), Date.now());
+    }
+    for (const p of b.players) this.savePlayer(p);
+    return true;
+  }
+}
+
+export type WorldBackup = { meta: Record<string, string | null>; deltas: { k: string; d: [number, number][] }[]; players: PlayerRecord[] };
+export const BACKUP_META = ['id', 'name', 'seed', 'owner', 'mode', 'pvp', 'createdAt', 'lastActiveAt', 'spawn', 'epoch', 'goal', 'chatOff'];
+const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+
+function validBackup(b: WorldBackup): boolean {
+  if (!b || typeof b !== 'object' || !b.meta || typeof b.meta !== 'object' || !Array.isArray(b.deltas) || !Array.isArray(b.players)) return false;
+  if (!b.meta.seed && b.meta.seed !== '0') return false;
+  for (const e of b.deltas) {
+    if (!e || typeof e.k !== 'string' || !Array.isArray(e.d)) return false;
+    const c = e.k.split(',').map(Number);
+    if (c.length !== 3 || !c.every((n) => int(n, 0, 255))) return false;
+    for (const pair of e.d) if (!Array.isArray(pair) || !int(pair[0], 0, 4095) || !int(pair[1], 0, 255)) return false;
+  }
+  for (const p of b.players) {
+    if (!p || typeof p.key !== 'string' || typeof p.name !== 'string' || !Array.isArray(p.pos) || p.pos.length !== 3 || !p.pos.every(Number.isFinite)) return false;
+    if (!Array.isArray(p.inventory) || !p.stats || typeof p.stats !== 'object') return false;
+  }
+  return true;
 }

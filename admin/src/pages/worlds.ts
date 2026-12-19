@@ -21,7 +21,10 @@ export async function worlds(root: HTMLElement) {
           w.locked ? h('button', { onclick: () => act(w.id, 'unlock', '잠금 해제') }, '열기') : h('button', { onclick: () => act(w.id, 'lock', '잠금') }, '잠금'),
           w.archived ? h('button', { onclick: () => act(w.id, 'unarchive', '보관 해제') }, '보관 해제') : h('button', { onclick: () => act(w.id, 'archive', '보관') }, '보관'),
           h('button', { onclick: () => act(w.id, 'reset-invite', '초대 코드 재발급') }, '초대 코드'),
+          h('button', { onclick: () => where(w) }, '위치'),
+          h('button', { onclick: () => announce(w, msg) }, '공지'),
           h('button', { onclick: () => backup(w.id, w.name, msg) }, '백업'),
+          h('button', { onclick: () => restore(w, msg) }, '복원'),
           h('button', { class: 'danger', onclick: () => del(w, msg, load) }, '삭제'))))));
   };
   root.append(h('div', { class: 'bar' }, q, sort, h('button', { onclick: load }, '검색'),
@@ -39,6 +42,55 @@ async function backup(id: string, name: string, msg: HTMLElement) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   msg.textContent = '백업 파일을 내려받았어요.';
+}
+
+function modal(title: string, ...body: (Node | string)[]) {
+  const box = h('div', { class: 'modal' });
+  box.append(h('div', { class: 'card' }, h('h3', {}, title), ...body, h('button', { onclick: () => box.remove() }, '닫기')));
+  document.body.append(box);
+  return box;
+}
+
+/** Where everyone in the world is right now (block coordinates). */
+async function where(w: { id: string; name: string }) {
+  const r = await adminApi(`/admin/worlds/${w.id}/players`);
+  if (r.error) { modal(`${w.name} 접속자 위치`, h('p', { class: 'err' }, errText(r.error))); return; }
+  const list = (r.players ?? []) as { name: string; x: number; y: number; z: number; spectator: boolean }[];
+  modal(`${w.name} 접속자 위치`, list.length
+    ? h('table', {}, h('tr', {}, ...['이름', 'X', 'Y(높이)', 'Z', ''].map((t) => h('th', {}, t))),
+      ...list.map((p) => h('tr', {}, h('td', {}, p.name), h('td', {}, String(p.x)), h('td', {}, String(p.y)), h('td', {}, String(p.z)), h('td', {}, p.spectator ? '관전 중' : ''))))
+    : h('p', {}, '지금 접속한 사람이 없어요.'));
+}
+
+/** A banner on everyone's screen in this world (up to 100 characters, banned words masked). */
+function announce(w: { id: string; name: string }, msg: HTMLElement) {
+  const input = h('input', { class: 'field', maxLength: 100, placeholder: '예: 10분 뒤에 끝나요' }) as HTMLInputElement;
+  const box = modal(`${w.name}에 공지`, input, h('button', { onclick: async () => {
+    const r = await adminApi(`/admin/worlds/${w.id}/announce`, { body: { text: input.value } });
+    msg.textContent = r.error ? errText(r.error) : `'${w.name}'에 공지를 보냈어요.`;
+    box.remove();
+  } }, '보내기'));
+  input.focus();
+}
+
+/** Upload a backup file of this same world: everyone is sent out and the world goes back to the file. */
+function restore(w: { id: string; name: string }, msg: HTMLElement) {
+  const file = h('input', { type: 'file', accept: '.json,application/json' }) as HTMLInputElement;
+  const status = h('p', { class: 'note' });
+  const box = modal(`${w.name} 복원`,
+    h('p', {}, '백업 파일로 월드를 되돌려요. 지금 접속한 사람은 모두 나가게 되고, 백업 뒤에 바뀐 블록과 가방은 사라져요. 같은 월드의 백업 파일만 쓸 수 있어요.'),
+    file, status,
+    h('button', { class: 'danger', onclick: async () => {
+      const f = file.files?.[0];
+      if (!f) { status.textContent = '백업 파일을 골라 주세요.'; return; }
+      let backup: unknown;
+      try { backup = JSON.parse(await f.text()); } catch { status.textContent = '백업 파일을 읽을 수 없어요.'; return; }
+      status.textContent = '복원하는 중…';
+      const r = await adminApi(`/admin/worlds/${w.id}/restore`, { body: { backup } });
+      if (r.error) { status.textContent = errText(r.error); return; }
+      msg.textContent = `'${w.name}' 월드를 백업으로 되돌렸어요.`;
+      box.remove();
+    } }, '복원하기'));
 }
 
 function del(w: { id: string; name: string }, msg: HTMLElement, reload: () => void) {

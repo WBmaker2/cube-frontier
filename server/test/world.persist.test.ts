@@ -87,3 +87,31 @@ test('a deploy restart without leave() keeps inventories saved by the 30 s flush
   const conn = new FakeConn('y'); c2.join(conn, { key: 'k', nickname: 'n' });
   expect(c2.players.get('y')!.inventory[0]).toEqual({ item: 3, count: 9 });
 });
+
+test('a backup restores the same blocks, players and meta, replacing what was there', () => {
+  const sql = sqlShim(); const p = new SqlPersist(sql as any); p.migrate();
+  p.setMeta('id', 'abcdabcdabcdabcd'); p.setMeta('seed', '42'); p.setMeta('goal', '{"block":20,"need":3,"have":1}');
+  p.queue(1, 4, 1, new Map([[10, Block.Glass], [11, Block.Wool]])); p.flush();
+  p.savePlayer({ key: 'k', name: '토끼', pos: [1, 70, 3], inventory: [{ item: 3, count: 5 }], stats: { hp: 8, stamina: 9 }, lastSeen: 5, journal: ['first_break'], placed: 4 });
+  const backup = JSON.parse(JSON.stringify(p.exportBackup()));
+  // the world changes after the backup
+  p.queue(1, 4, 1, new Map([[10, Block.Air]])); p.queue(2, 4, 2, new Map([[1, Block.Dirt]])); p.flush();
+  p.savePlayer({ key: 'k', name: '토끼', pos: [9, 9, 9], inventory: [], stats: { hp: 1, stamina: 1 }, lastSeen: 6 });
+  p.savePlayer({ key: 'new', name: '새친구', pos: [0, 0, 0], inventory: [], stats: { hp: 10, stamina: 10 }, lastSeen: 7 });
+  p.setMeta('chatLog', '[{"at":1,"from":"a","text":"x"}]');
+  expect(p.importBackup(backup)).toBe(true);
+  expect(p.loadSub(1, 4, 1)).toEqual(new Map([[10, Block.Glass], [11, Block.Wool]]));
+  expect(p.loadSub(2, 4, 2).size).toBe(0);
+  expect(p.loadPlayer('k')).toMatchObject({ pos: [1, 70, 3], inventory: [{ item: 3, count: 5 }], journal: ['first_break'], placed: 4 });
+  expect(p.loadPlayer('new')).toBeNull();
+  expect(p.meta('goal')).toBe('{"block":20,"need":3,"have":1}');
+  expect(p.meta('chatLog')).toBeNull();
+});
+
+test('a malformed backup is refused and changes nothing', () => {
+  const sql = sqlShim(); const p = new SqlPersist(sql as any); p.migrate();
+  p.setMeta('id', 'w'); p.queue(0, 0, 0, new Map([[1, Block.Glass]])); p.flush();
+  expect(p.importBackup({ meta: { id: 'w' }, deltas: [{ k: '0,0,0', d: [[99999, 1]] }], players: [] } as any)).toBe(false);
+  expect(p.importBackup({ meta: { id: 'w' }, deltas: [{ k: 'x', d: [] }], players: [] } as any)).toBe(false);
+  expect(p.loadSub(0, 0, 0)).toEqual(new Map([[1, Block.Glass]]));
+});

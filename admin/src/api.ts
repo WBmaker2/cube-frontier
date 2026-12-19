@@ -9,6 +9,7 @@ const TEXT: Record<string, string> = {
   BAD_PASSWORD: '비밀번호가 맞지 않아요.', LOCKED: '실패가 많아 15분 동안 잠겼어요.', NOT_CONFIGURED: '서버에 관리자 비밀번호가 아직 설정되지 않았어요 (docs/admin.md 참고).',
   BAD_TOKEN: '로그인이 만료됐어요. 다시 로그인해 주세요.', CONFIRM_NAME: '월드 이름이 정확히 같아야 삭제돼요.', NOT_FOUND: '찾을 수 없어요.', BAD_SETTING: '설정값이 올바르지 않아요.',
   LENGTH: '닉네임은 2~12자예요.', BANNED_WORD: '금칙어가 들어 있어요.', CHARS: '쓸 수 없는 글자가 있어요.', NETWORK: '서버에 연결할 수 없어요.',
+  WRONG_WORLD: '다른 월드의 백업 파일이에요. 같은 월드의 파일만 복원할 수 있어요.', BAD_BACKUP: '백업 파일 형식이 올바르지 않아요.', EMPTY: '내용을 입력해 주세요.', TOO_LARGE: '파일이 너무 커요 (16MB까지).',
 };
 export const errText = (e: string) => TEXT[e] ?? `오류 (${e})`;
 

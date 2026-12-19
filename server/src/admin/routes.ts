@@ -11,6 +11,9 @@ export const ARCHIVE_DAYS = 90;
 const DAY = 24 * 3600_000;
 export const IP_KEEP_DAYS = 30;
 const MAX_ADMIN_BODY = 32 * 1024;
+/** A world backup can be large; only the restore route accepts this much. */
+export const MAX_RESTORE_BODY = 16 * 1024 * 1024;
+const NOTICE_MAX = 100;
 type Sql = { exec(q: string, ...b: unknown[]): { toArray(): Record<string, unknown>[] } };
 type Out = { status: number; body: unknown };
 
@@ -113,6 +116,23 @@ export class AdminService {
         return ok();
       }
       if (method === 'GET' && op === 'backup') { this.audit('world.backup', id, ip); return ok(await (await this.d.world(id, '/backup')).json()); }
+      if (method === 'GET' && op === 'players') { this.audit('world.players', id, ip); return ok(await (await this.d.world(id, '/players')).json()); }
+      if (method === 'POST' && op === 'announce') {
+        const text = [...String(body?.text ?? '').trim()].slice(0, NOTICE_MAX).join('');
+        if (!text) return err(400, 'EMPTY');
+        await this.d.world(id, '/control', { action: 'notice', arg: text });
+        this.audit('world.announce', `${id} ${text}`, ip);
+        return ok();
+      }
+      if (method === 'POST' && op === 'restore') {
+        const b = body?.backup;
+        if (!b || typeof b !== 'object' || !b.meta || !Array.isArray(b.deltas) || !Array.isArray(b.players)) return err(400, 'BAD_BACKUP');
+        if (b.meta.id !== id) return err(400, 'WRONG_WORLD');
+        const r = await this.d.world(id, '/restore', b);
+        if (!r.ok) return err(400, 'BAD_BACKUP');
+        this.audit('world.restore', id, ip);
+        return ok();
+      }
       if (method === 'POST') {
         switch (op) {
           case 'lock': this.sql.exec('UPDATE worlds SET locked = 1 WHERE id = ?', id); await this.d.world(id, '/control', { action: 'kickAll', arg: 'LOCKED' }); break;
@@ -215,7 +235,8 @@ export async function adminRoute(req: Request, env: Env, url: URL, cors: Headers
   let body: unknown = null;
   if (req.method === 'POST' || req.method === 'PUT' || req.method === 'DELETE') {
     const text = await req.text();
-    if (text.length > MAX_ADMIN_BODY) return json({ error: 'TOO_LARGE' }, 413, cors);
+    const limit = /^\/admin\/worlds\/[a-f0-9]{16}\/restore$/.test(url.pathname) ? MAX_RESTORE_BODY : MAX_ADMIN_BODY;
+    if (text.length > limit) return json({ error: 'TOO_LARGE' }, 413, cors);
     try { body = text ? JSON.parse(text) : {}; } catch { return json({ error: 'BAD_JSON' }, 400, cors); }
   }
   const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
