@@ -35,3 +35,11 @@ test('no configured hash → login refused', async () => {
   const { a } = auth();
   expect(await a.login('pw', '1.1.1.1', undefined)).toEqual({ error: 'NOT_CONFIGURED' });
 });
+
+test('parallel wrong passwords cannot beat the 5-try lock (counter moves before the PBKDF2 await)', async () => {
+  const { a } = auth();
+  const stored = await hashPassword('pw', { iterations: 1000 });
+  const rs = await Promise.all(Array.from({ length: 20 }, () => a.login('no', '4.4.4.4', stored)));
+  expect(rs.filter((r) => (r as any).error === 'BAD_PASSWORD').length).toBe(5);
+  expect(await a.login('pw', '4.4.4.4', stored)).toEqual({ error: 'LOCKED' });
+});

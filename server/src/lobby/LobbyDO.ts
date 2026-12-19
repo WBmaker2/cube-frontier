@@ -3,6 +3,7 @@ import type { Env } from '../env';
 import { LobbyCore } from './LobbyCore';
 import { Usage, DEFAULT_USAGE_CFG, type UsageCfg } from './usage';
 import { Reports } from './reports';
+import { Attempts } from './attempts';
 import { AdminAuth } from '../admin/auth';
 import { AdminService } from '../admin/routes';
 
@@ -13,7 +14,7 @@ const RECOVER_LIMIT = 5, RECOVER_WINDOW = 15 * 60_000;
 /** Single lobby object: accounts, world list, invite codes, settings, usage, reports. */
 export class LobbyDO extends DurableObject<Env> {
   core: LobbyCore;
-  private recoverTries = new Map<string, { n: number; until: number }>();
+  private recoverTries: Attempts;
   usage: Usage;
   reports: Reports;
   adminSvc: AdminService;
@@ -22,6 +23,7 @@ export class LobbyDO extends DurableObject<Env> {
     super(ctx, env);
     this.core = new LobbyCore(ctx.storage.sql as any);
     this.core.migrate();
+    this.recoverTries = new Attempts(ctx.storage.sql as any, 'recover', RECOVER_LIMIT, RECOVER_WINDOW); this.recoverTries.migrate();
     this.reports = new Reports(ctx.storage.sql as any); this.reports.migrate();
     void ctx.storage.getAlarm().then((a) => { if (a == null) return ctx.storage.setAlarm(Date.now() + DAY_MS); });
     const auth = new AdminAuth(ctx.storage.sql as any); auth.migrate();
@@ -35,13 +37,8 @@ export class LobbyDO extends DurableObject<Env> {
   }
 
   createPlayer(nickname: string) { return this.core.createPlayer(nickname); }
-  async recover(words: string[], ip: string) {
-    const now = Date.now(), t = this.recoverTries.get(ip);
-    if (t && t.until > now && t.n >= RECOVER_LIMIT) return { error: 'RATE_LIMIT' };
-    const r = await this.core.recover(words);
-    if ('error' in r) this.recoverTries.set(ip, { n: (t && t.until > now ? t.n : 0) + 1, until: t && t.until > now ? t.until : now + RECOVER_WINDOW });
-    return r;
-  }
+  /** Tries are counted in SQL before the hash await, so parallel guesses share one budget. */
+  recover(words: string[], ip: string) { return this.recoverTries.guard(ip, () => this.core.recover(words), (r) => !('error' in r)); }
   async me(token: string) { const p = await this.core.auth(token); return p ? { id: p.id, nickname: p.nickname, banned: p.banned } : null; }
   async createWorld(token: string, name: string, mode: 'survival' | 'creative') { const p = await this.core.auth(token); return p ? this.core.createWorld(p, name, mode) : { error: 'BAD_TOKEN' }; }
   async listWorlds(token: string) { const p = await this.core.auth(token); return p ? this.core.listWorlds(p) : { error: 'BAD_TOKEN' }; }
@@ -66,7 +63,7 @@ export class LobbyDO extends DurableObject<Env> {
     return { id };
   }
   /** Daily: delete report chat lines older than 7 days (design §7.2). */
-  async alarm() { this.reports.purge(); this.adminSvc.archiveStale(); await this.ctx.storage.setAlarm(Date.now() + DAY_MS); }
+  async alarm() { this.reports.purge(); this.recoverTries.purge(); this.adminSvc.archiveStale(); await this.ctx.storage.setAlarm(Date.now() + DAY_MS); }
   admin(method: string, path: string, query: string, body: unknown, token: string, ip: string) { return this.adminSvc.handle(method, path, new URLSearchParams(query), body, token, ip); }
   playerInfo(id: string) { return this.core.player(id); }
   bannedWords() { return this.core.bannedWords(); }

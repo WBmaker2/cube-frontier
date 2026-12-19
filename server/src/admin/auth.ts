@@ -1,4 +1,5 @@
 import { sha256 } from '../lobby/LobbyCore';
+import { Attempts } from '../lobby/attempts';
 
 export const SESSION_MS = 12 * 3600_000;
 export const FAIL_LIMIT = 5;
@@ -38,24 +39,19 @@ export async function verifyPassword(password: string, stored: string): Promise<
 
 /** Admin sessions (12 h) and per-IP lockout after 5 failures (design §13.1). */
 export class AdminAuth {
-  constructor(private sql: Sql, private now: () => number = Date.now) {}
+  private fails: Attempts;
+  constructor(private sql: Sql, private now: () => number = Date.now) { this.fails = new Attempts(sql, 'admin', FAIL_LIMIT, LOCK_MS, now, 'clear'); }
   migrate() {
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires INTEGER);
-      CREATE TABLE IF NOT EXISTS admin_fails (ip TEXT PRIMARY KEY, n INTEGER, until INTEGER);`);
+    this.sql.exec('CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires INTEGER)');
+    this.fails.migrate();
   }
   async login(password: string, ip: string, stored: string | undefined): Promise<{ token: string; expiresAt: number } | { error: 'NOT_CONFIGURED' | 'BAD_PASSWORD' | 'LOCKED' }> {
     if (!stored) return { error: 'NOT_CONFIGURED' };
     const now = this.now();
-    const f = this.sql.exec('SELECT n, until FROM admin_fails WHERE ip = ?', ip).toArray()[0];
-    const active = !!f && Number(f.until) > now;
-    if (active && Number(f.n) >= FAIL_LIMIT) return { error: 'LOCKED' };
-    if (!(await verifyPassword(String(password).slice(0, 200), stored))) {
-      const n = active ? Number(f.n) + 1 : 1;
-      const until = n >= FAIL_LIMIT ? now + LOCK_MS : active ? Number(f.until) : now + LOCK_MS;
-      this.sql.exec('INSERT OR REPLACE INTO admin_fails (ip, n, until) VALUES (?, ?, ?)', ip, n, until);
-      return { error: 'BAD_PASSWORD' };
-    }
-    this.sql.exec('DELETE FROM admin_fails WHERE ip = ?', ip);
+    // Counted before the PBKDF2 await so parallel guesses cannot slip past the lock.
+    if (!this.fails.reserve(ip)) return { error: 'LOCKED' };
+    if (!(await verifyPassword(String(password).slice(0, 200), stored))) return { error: 'BAD_PASSWORD' };
+    this.fails.succeeded(ip);
     this.sql.exec('DELETE FROM admin_sessions WHERE expires < ?', now);
     const token = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
     const expiresAt = now + SESSION_MS;
