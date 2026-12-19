@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from '../env';
 import { LobbyCore } from './LobbyCore';
+import { Usage, DEFAULT_USAGE_CFG, type UsageCfg } from './usage';
 
 const RECOVER_LIMIT = 5, RECOVER_WINDOW = 15 * 60_000;
 
@@ -8,10 +9,12 @@ const RECOVER_LIMIT = 5, RECOVER_WINDOW = 15 * 60_000;
 export class LobbyDO extends DurableObject<Env> {
   core: LobbyCore;
   private recoverTries = new Map<string, { n: number; until: number }>();
+  usage: Usage;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.core = new LobbyCore(ctx.storage.sql as any);
     this.core.migrate();
+    this.usage = new Usage({ load: () => this.core.setting('usage') || null, save: (v) => this.core.setSetting('usage', v) });
   }
 
   createPlayer(nickname: string) { return this.core.createPlayer(nickname); }
@@ -37,7 +40,13 @@ export class LobbyDO extends DurableObject<Env> {
   playerInfo(id: string) { return this.core.player(id); }
   bannedWords() { return this.core.bannedWords(); }
   chatEnabled() { return this.core.setting('chatEnabled') === '1'; }
-  // usage (Task 16)
-  async usageGate(): Promise<'ok' | 'warn' | 'block'> { return 'ok'; }
-  async record(_n: number) {}
+  // usage (design §6.4)
+  usageCfg(): UsageCfg {
+    const num = (k: string, d: number) => { const v = Number(this.core.setting(k)); return Number.isFinite(v) && v > 0 ? v : d; };
+    return { plan: this.core.setting('plan') === 'paid' ? 'paid' : 'free', dailyFree: num('dailyFree', DEFAULT_USAGE_CFG.dailyFree), monthlyPaid: num('monthlyPaid', DEFAULT_USAGE_CFG.monthlyPaid), warnPct: num('warnPct', 80), blockPct: num('blockPct', 90) };
+  }
+  async usageGate(): Promise<'ok' | 'warn' | 'block'> { this.usage.record(1, Date.now()); return this.usage.status(this.usageCfg(), Date.now()); }
+  async record(n: number) { this.usage.record(n, Date.now()); }
+  async recordWs(messages: number) { this.usage.recordWsMessages(messages, Date.now()); }
+  usageSummary() { const now = Date.now(); return { today: this.usage.today(now), month: this.usage.month(now), status: this.usage.status(this.usageCfg(), now), cfg: this.usageCfg() }; }
 }

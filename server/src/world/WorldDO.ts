@@ -5,6 +5,7 @@ import { SqlPersist } from './persistence';
 import type { Conn } from './session';
 import { installGameplay } from './gameplay';
 
+const USAGE_REPORT_MS = 60_000;
 const TICK_MS = 100;
 
 /** One Durable Object per world (design §5.5). Thin wrapper around WorldCore. */
@@ -12,6 +13,8 @@ export class WorldDO extends DurableObject<Env> {
   private persist: SqlPersist;
   private core: WorldCore | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private wsMsgs = 0;
+  private lastUsageReport = Date.now();
   private conns = new Map<WebSocket, string>();
   private nextId = 0;
 
@@ -98,11 +101,13 @@ export class WorldDO extends DurableObject<Env> {
     this.timer = setInterval(() => {
       const core = this.core!;
       core.tick();
+      if (Date.now() - this.lastUsageReport >= USAGE_REPORT_MS || !core.wantsTimer) this.reportUsage();
       if (!core.wantsTimer) { clearInterval(this.timer!); this.timer = null; }
     }, TICK_MS);
   }
 
   async webSocketMessage(ws: WebSocket, msg: ArrayBuffer | string) {
+    this.wsMsgs++;
     const id = this.conns.get(ws);
     if (id && this.core) this.core.onMessage(id, msg);
   }
@@ -112,6 +117,15 @@ export class WorldDO extends DurableObject<Env> {
     const id = this.conns.get(ws);
     this.conns.delete(ws);
     if (id && this.core) { this.core.leave(id); this.persist.setMeta('lastActiveAt', String(Date.now())); this.reportPresence(); }
+  }
+
+  /** Every minute: incoming WebSocket messages go to the lobby's usage counter (÷ 20 there). */
+  private reportUsage() {
+    this.lastUsageReport = Date.now();
+    const n = this.wsMsgs; this.wsMsgs = 0;
+    if (!n) return;
+    const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')) as any;
+    this.ctx.waitUntil(Promise.resolve(lobby.recordWs(n)).catch(() => {}));
   }
 
   private reportPresence() {
