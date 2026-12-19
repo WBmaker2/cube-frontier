@@ -37,3 +37,24 @@ test('chat with banned words is masked, not dropped', () => {
   expect(r.text).not.toContain('시발');
   expect(r.masked).toBe(true);
 });
+
+test('everyday words that only look like banned jamo across syllables are left alone', () => {
+  for (const s of ['같이 갑시다', '합시다', '입시', '조절해', '조종해 봐', '옷부터 입어', '밥상', '시바견 귀여워', '접속', '역시 바다']) {
+    expect(filterChat(s)).toEqual({ text: s, blocked: false, masked: false });
+  }
+});
+
+test('nicknames like 집사왕 and 조종사 are allowed', () => {
+  expect(checkNickname('집사왕').ok).toBe(true);
+  expect(checkNickname('조종사').ok).toBe(true);
+});
+
+test('typed-out jamo is still composed and caught', () => {
+  for (const s of ['ㅅㅣㅂㅏㄹ', '시ㅂㅏㄹ', 'ㅂㅕㅇㅅㅣㄴ']) expect(containsBanned(s, DEFAULT_BANNED)).toBe(true);
+});
+
+test('words added by the admin work as syllables or as jamo', () => {
+  expect(containsBanned('너 바보야', ['바보'])).toBe(true);
+  expect(containsBanned('ㅂ ㅂ', ['ㅂㅂ'])).toBe(true);
+  expect(containsBanned('밥보다', ['ㅂㅂ'])).toBe(false);
+});

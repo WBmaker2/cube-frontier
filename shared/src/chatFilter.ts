@@ -1,30 +1,49 @@
-// Chat & nickname safety (design §7.3, §7.4). Matching is done on fully decomposed jamo so that
-// spacing, symbols, digits and typed-out jamo (ㅅㅣㅂㅏㄹ) don't slip through.
+// Chat & nickname safety (design §7.3, §7.4). Text is reduced to letters only (spacing, symbols and
+// digits dropped) and typed-out jamo (ㅅㅣㅂㅏㄹ) is composed back into syllables. Syllable words then match
+// whole syllables, and jamo-only words (ㅅㅂ) match only bare jamo, so 갑시다 or 밥상 are never caught.
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
 const JONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
 
 export const DEFAULT_BANNED = [
-  '시발', '씨발', '씨빨', '시바', '씨바', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '개새끼', '개색기', '새끼', 'ㅅㄲ', '좆', 'ㅈㄹ', '지랄', '미친놈', '미친년', '닥쳐', '꺼져', '엠창', '느금', '니애미', '애미', '애비',
+  '시발', '씨발', '씨빨', '씨바', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '개새끼', '개색기', '새끼', 'ㅅㄲ', '좆', 'ㅈㄹ', '지랄', '미친놈', '미친년', '닥쳐', '꺼져', '엠창', '느금', '니애미', '애미', '애비',
   'fuck', 'shit', 'bitch', 'damn',
 ];
 
-export function decompose(text: string): string {
+const isJamo = (c: number) => c >= 0x3131 && c <= 0x318e;
+
+/** Composes runs of typed jamo (ㅅㅣㅂㅏㄹ → 시발); consonants not followed by a vowel stay bare. */
+function composeJamo(run: string[]): string {
   let out = '';
-  for (const ch of text.toLowerCase()) {
-    const c = ch.charCodeAt(0);
-    if (c >= 0xac00 && c <= 0xd7a3) {
-      const s = c - 0xac00;
-      out += CHO[Math.floor(s / 588)] + JUNG[Math.floor((s % 588) / 28)] + JONG[s % 28];
-    } else if ((c >= 0x3131 && c <= 0x318e) || (c >= 97 && c <= 122)) out += ch;
-    // everything else (spaces, digits, symbols) is dropped
+  for (let i = 0; i < run.length; i++) {
+    const cho = CHO.indexOf(run[i]), jung = i + 1 < run.length ? JUNG.indexOf(run[i + 1]) : -1;
+    if (cho < 0 || jung < 0) { out += run[i]; continue; }
+    let jong = 0;
+    const next = run[i + 2], after = run[i + 3];
+    if (next && JONG.indexOf(next) > 0 && !(after && JUNG.includes(after))) { jong = JONG.indexOf(next); i++; }
+    out += String.fromCharCode(0xac00 + cho * 588 + jung * 28 + jong);
+    i++;
   }
   return out;
 }
 
+/** Letters only: syllables, bare jamo (with typed runs composed) and lower-case latin. */
+export function normalize(text: string): string {
+  let out = '', run: string[] = [];
+  const flush = () => { if (run.length) { out += composeJamo(run); run = []; } };
+  for (const ch of text.toLowerCase()) {
+    const c = ch.charCodeAt(0);
+    if (isJamo(c)) { run.push(ch); continue; }
+    if (c >= 0xac00 && c <= 0xd7a3) { flush(); out += ch; } else if (c >= 97 && c <= 122) { flush(); out += ch; }
+    // spaces, digits and symbols are dropped without breaking a jamo run (ㅅ ㅂ = ㅅㅂ)
+  }
+  flush();
+  return out;
+}
+
 export function containsBanned(text: string, words: string[]): boolean {
-  const t = decompose(text);
-  return words.some((w) => { const d = decompose(w); return d.length > 0 && t.includes(d); });
+  const t = normalize(text);
+  return words.some((w) => { const d = normalize(w); return d.length > 0 && t.includes(d); });
 }
 
 const LINK = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|kr|gg|io|me|co|xyz|ly)\b)/i;
