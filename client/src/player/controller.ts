@@ -10,6 +10,8 @@ export interface BlockActions {
   breakBlock(x: number, y: number, z: number): void;
   placeBlock(x: number, y: number, z: number, face: [number, number, number]): void;
   heldItem(): number | null;
+  /** Right-click on a block before placing (open a soul chest, eat). Return true when handled. */
+  use?(x: number, y: number, z: number): boolean;
 }
 
 export const EYE = 1.62;
@@ -20,6 +22,8 @@ export class PlayerController {
   target: { hit: [number, number, number]; face: [number, number, number] } | null = null;
   private mining: { key: string; t: number; need: number } | null = null;
   breaking = false;
+  sprintAllowed = true;
+  sprinting = false;
   onLand: (fall: number) => void = () => {};
 
   constructor(pos: [number, number, number], readonly camera: THREE.PerspectiveCamera, private world: BlockWorld, private actions: BlockActions) {
@@ -33,7 +37,9 @@ export class PlayerController {
 
   update(dt: number, inp: MoveInput, pitch: number, loaded: boolean) {
     if (loaded) {
-      this.body = stepPhysics(this.body, { ...inp, fly: this.fly }, Math.min(dt, 0.05), this.solid);
+      const sprint = inp.sprint && this.sprintAllowed && (inp.forward !== 0 || inp.strafe !== 0);
+      this.sprinting = sprint && !this.fly;
+      this.body = stepPhysics(this.body, { ...inp, sprint, fly: this.fly }, Math.min(dt, 0.05), this.solid);
       if (this.body.landedFrom > 0) this.onLand(this.body.landedFrom);
     }
     const [x, y, z] = this.body.pos;
@@ -68,6 +74,7 @@ export class PlayerController {
   place() {
     if (!this.target) return;
     const [x, y, z] = this.target.hit, [fx, fy, fz] = this.target.face;
+    if (this.actions.use?.(x, y, z)) return;
     const px = x + fx, py = y + fy, pz = z + fz;
     if (!inWorld(px, py, pz)) return;
     // don't place inside our own body

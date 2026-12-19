@@ -24,7 +24,7 @@ test('Hello, Chat (Korean), Craft, InvMove round trip', () => {
     { t: C.Chat, text: '안녕' },
     { t: C.Craft, recipe: 'plank_birch' },
     { t: C.InvMove, from: 3, to: 35 },
-    { t: C.Attack, target: 7, kind: 1 },
+    { t: C.Attack, target: 7, kind: 1, slot: 3 },
     { t: C.Owner, cmd: 'kick', arg: '4' },
   ] as ClientMsg[]) expect(rt(m)).toEqual(m);
 });

@@ -15,6 +15,7 @@ export interface GameBackend {
   tick(game: Game, dt: number): void;
   onAction?(game: Game, a: Action): void;
   onHotbar?(i: number): void;
+  use?(x: number, y: number, z: number): boolean;
   onHotbarScroll?(dir: 1 | -1): void;
   timeOfDay(): { phase: 'day' | 'night'; t: number };
   dispose?(): void;
@@ -55,6 +56,7 @@ export class Game {
       breakBlock: (x, y, z) => this.backend.breakBlock(x, y, z),
       placeBlock: (x, y, z, f) => this.backend.placeBlock(x, y, z, f),
       heldItem: () => this.backend.heldItem(),
+      use: (x, y, z) => this.backend.use?.(x, y, z) ?? false,
     });
     this.input = new Input(canvas, opts.inputMode, {
       onBreakStart: () => { this.player.breaking = true; },

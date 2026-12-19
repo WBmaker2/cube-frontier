@@ -1,3 +1,4 @@
+import { timeOfDay } from '@shared/survival';
 import { Block, BLOCKS } from '@shared/blocks';
 import type { Game, GameBackend } from './game';
 import type { LocalDb } from '../save/localDb';
@@ -32,11 +33,7 @@ export class SingleBackend implements GameBackend {
   onHotbarScroll(d: 1 | -1) { this.selected = (this.selected + d + 8) % 8; }
   onAction(game: Game, a: Action) { if (a === 'fly') game.player.fly = !game.player.fly; }
 
-  timeOfDay() {
-    const DAY = 20 * 60_000, LIGHT = 13 * 60_000;
-    const m = (Date.now() - this.start + 60_000) % DAY;
-    return m < LIGHT ? { phase: 'day' as const, t: m / LIGHT } : { phase: 'night' as const, t: (m - LIGHT) / (DAY - LIGHT) };
-  }
+  timeOfDay() { return timeOfDay(Date.now(), this.start - 60_000); }
 
   tick(game: Game, dt: number) {
     this.game = game;

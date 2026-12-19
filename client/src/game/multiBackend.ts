@@ -7,8 +7,9 @@ import type { Game, GameBackend } from './game';
 import type { Action } from '../player/input';
 import { NetClient } from '../net/netClient';
 import { RemotePlayers } from '../render/entities';
+import { timeOfDay, MOVE_SPRINT } from '@shared/survival';
+import { ITEMS } from '@shared/items';
 
-const DAY = 20 * 60_000, LIGHT = 13 * 60_000;
 
 /** Multiplayer backend: predicted local edits, authoritative server state. */
 export class MultiBackend implements GameBackend {
@@ -72,6 +73,14 @@ export class MultiBackend implements GameBackend {
     this.net.send({ t: C.BlockReq, op: 1, x, y, z, block: item, slot: this.selected });
     this.game.world.store.set(x, y, z, item as Block);
   }
+  /** Right-click: open a soul chest, or eat the held food. */
+  use(x: number, y: number, z: number) {
+    if (this.game.world.store.get(x, y, z) === Block.SoulChest) { this.net.send({ t: C.Use, x, y, z, slot: this.selected }); return true; }
+    const held = this.heldItem();
+    if (held != null && ITEMS[held]?.food) { this.net.send({ t: C.Eat, slot: this.selected }); return true; }
+    return false;
+  }
+  respawn() { this.net.send({ t: C.Respawn }); }
   craft(recipe: string) { this.net.send({ t: C.Craft, recipe }); }
   moveSlot(from: number, to: number) { this.net.send({ t: C.InvMove, from, to }); }
   onHotbar(i: number) { this.selected = Math.max(0, Math.min(7, i)); this.listeners.inv?.(); }
@@ -79,15 +88,13 @@ export class MultiBackend implements GameBackend {
   onAction(game: Game, a: Action) { if (a === 'fly' && this.creative) game.player.fly = !game.player.fly; this.actionHook?.(a); }
   actionHook?: (a: Action) => void;
 
-  timeOfDay() {
-    const m = (((this.serverNow() - this.clock.epoch) % DAY) + DAY) % DAY;
-    return m < LIGHT ? { phase: 'day' as const, t: m / LIGHT } : { phase: 'night' as const, t: (m - LIGHT) / (DAY - LIGHT) };
-  }
+  timeOfDay() { return timeOfDay(this.serverNow(), this.clock.epoch); }
 
   tick(game: Game) {
     this.game = game;
     const p = game.player.body.pos;
-    const flags = (game.player.fly ? 4 : 0) | (game.player.body.onGround ? 2 : 0);
+    game.player.sprintAllowed = this.creative || this.stats.stamina > 0;
+    const flags = (game.player.fly ? 4 : 0) | (game.player.body.onGround ? 2 : 0) | (game.player.sprinting ? MOVE_SPRINT : 0);
     this.net.sendMove({ x: p[0], y: p[1], z: p[2], yaw: game.input.yaw, pitch: game.input.pitch, flags });
     this.remotes.update(performance.now());
   }

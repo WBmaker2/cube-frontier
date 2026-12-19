@@ -40,3 +40,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1b1e;font-family:sy
 .recipe:hover{border-color:var(--amber)}.recipe canvas{width:22px;height:22px;image-rendering:pixelated}
 .rname{font-weight:700}.rneeds{margin-left:auto;font-size:12px;opacity:.75}
 .iclose{position:fixed;right:20px;top:16px;width:auto}
+.death{background:rgba(60,10,16,.55)}

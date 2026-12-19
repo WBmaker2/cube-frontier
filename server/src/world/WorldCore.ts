@@ -15,6 +15,7 @@ export interface PlayerState {
   pos: [number, number, number]; yaw: number; pitch: number; flags: number; lastMoveAt: number;
   sentCols: Set<string>; badMsgs: number; lastChatAt: number;
   inventory: (Stack | null)[]; stats: { hp: number; stamina: number };
+  dead: boolean; fallPeak: number | null; mudMs: number; lastHitAt: number;
 }
 
 const DELTA_RADIUS = 8; // sub columns
@@ -40,6 +41,8 @@ export class WorldCore {
     onPlaced?: (p: PlayerState, block: number, slot: number) => void;
     onJoin?: (p: PlayerState) => void;
     onTick?: () => void;
+    onMoved?: (p: PlayerState, prevY: number) => void;
+    onDeath?: (p: PlayerState, cause: string) => void;
   } = {};
 
   /** Adds a system's hooks on top of existing ones: onMessage stops at the first handler that returns true, canPlace needs every system to agree, the rest all run. */
@@ -53,6 +56,8 @@ export class WorldCore {
       onPlaced: both('onPlaced') ? (...a) => { prev.onPlaced!(...a); h.onPlaced!(...a); } : prev.onPlaced ?? h.onPlaced,
       onJoin: both('onJoin') ? (p) => { prev.onJoin!(p); h.onJoin!(p); } : prev.onJoin ?? h.onJoin,
       onTick: both('onTick') ? () => { prev.onTick!(); h.onTick!(); } : prev.onTick ?? h.onTick,
+      onMoved: both('onMoved') ? (p, y) => { prev.onMoved!(p, y); h.onMoved!(p, y); } : prev.onMoved ?? h.onMoved,
+      onDeath: both('onDeath') ? (p, c) => { prev.onDeath!(p, c); h.onDeath!(p, c); } : prev.onDeath ?? h.onDeath,
     };
   }
 
@@ -73,6 +78,7 @@ export class WorldCore {
 
   get now() { return this.init.now(); }
   get seed() { return this.init.seed; }
+  get persist() { return this.init.persist; }
   get onlineCount() { return this.seats.online.size; }
 
   // ---------- connection lifecycle ----------
@@ -96,6 +102,7 @@ export class WorldCore {
       pos: rec?.pos ?? [...this.spawn], yaw: 0, pitch: 0, flags: 0, lastMoveAt: this.now,
       sentCols: new Set(), badMsgs: 0, lastChatAt: 0,
       inventory: rec?.inventory ?? [], stats: rec?.stats ?? { hp: 10, stamina: 10 },
+      dead: false, fallPeak: null, mudMs: 0, lastHitAt: 0,
     };
     this.players.set(conn.id, p);
     this.send(p, { t: S.Welcome, seed: this.init.seed, playerId: slot, spawn: p.pos, epoch: this.epoch, now: this.now, pvp: this.pvp, mode: this.mode === 'creative' ? 1 : 0, isOwner });
@@ -143,6 +150,8 @@ export class WorldCore {
       if (++p.badMsgs > MAX_BAD) { p.conn.close(1008, 'bad messages'); this.removePlayer(connId, false); }
       return;
     }
+    if (m.t === C.Respawn) { this.respawn(p); return; }
+    if (p.dead && m.t !== C.Chat) return;
     if (this.hooks.onMessage?.(p, m)) return;
     switch (m.t) {
       case C.Move: this.onMove(p, m); break;
@@ -154,7 +163,7 @@ export class WorldCore {
   private onMove(p: PlayerState, m: Extract<ClientMsg, { t: C.Move }>) {
     const now = this.now;
     const dt = Math.min(1, Math.max(0.05, (now - p.lastMoveAt) / 1000));
-    const speed = (this.mode === 'creative' ? 10 : 5.6) * 1.5;
+    const speed = (this.mode === 'creative' ? 10 : this.allowSprint(p) ? 5.6 : 4.3) * 1.5;
     const horiz = Math.hypot(m.x - p.pos[0], m.z - p.pos[2]);
     const up = m.y - p.pos[1];
     const maxUp = (this.mode === 'creative' ? 10 * 1.5 * dt : 9 * dt) + 1.5;
@@ -164,7 +173,9 @@ export class WorldCore {
       return;
     }
     const oldCol = `${p.pos[0] >> 4},${p.pos[2] >> 4}`;
+    const prevY = p.pos[1];
     p.pos = [m.x, m.y, m.z]; p.yaw = m.yaw; p.pitch = m.pitch; p.flags = m.flags; p.lastMoveAt = now;
+    this.hooks.onMoved?.(p, prevY);
     if (`${m.x >> 4},${m.z >> 4}` !== oldCol) this.sendNearbyDeltas(p);
   }
 
@@ -255,7 +266,25 @@ export class WorldCore {
   }
   teleport(connId: string, pos: [number, number, number]) {
     const p = this.players.get(connId); if (!p) return;
-    p.pos = [...pos]; this.sendNearbyDeltas(p);
+    p.pos = [...pos]; p.fallPeak = null; this.sendNearbyDeltas(p);
+  }
+
+  // ---------- health ----------
+  sendStats(p: PlayerState) { this.send(p, { t: S.Stats, hp: Math.max(0, Math.ceil(p.stats.hp)), stamina: Math.max(0, Math.ceil(p.stats.stamina)) }); }
+  allowSprint(p: PlayerState) { return p.stats.stamina > 0; }
+  /** Applies damage (survival only). At 0 hp the player dies: hooks.onDeath runs, then the player waits for Respawn. */
+  damage(p: PlayerState, n: number, cause: string) {
+    if (p.dead || n <= 0 || this.mode === 'creative') return;
+    p.stats.hp = Math.max(0, p.stats.hp - n);
+    if (p.stats.hp <= 0) { p.dead = true; this.hooks.onDeath?.(p, cause); }
+    this.sendStats(p);
+  }
+  respawn(p: PlayerState) {
+    if (!p.dead) return;
+    p.dead = false; p.stats.hp = 10; p.stats.stamina = Math.max(p.stats.stamina, 5);
+    p.pos = [...this.spawn]; p.fallPeak = null; p.mudMs = 0;
+    this.send(p, { t: S.Correct, x: p.pos[0], y: p.pos[1], z: p.pos[2] });
+    this.sendStats(p); this.sendNearbyDeltas(p);
   }
   positionOf(connId: string) { return this.players.get(connId)?.pos; }
   slotOf(connId: string) { return this.players.get(connId)?.slot; }

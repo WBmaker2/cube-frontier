@@ -14,7 +14,7 @@ export type ClientMsg =
   | { t: C.Craft; recipe: string }
   | { t: C.InvMove; from: number; to: number }
   | { t: C.Chat; text: string }
-  | { t: C.Attack; target: number; kind: number } // kind 0 = player, 1 = mob
+  | { t: C.Attack; target: number; kind: number; slot: number } // kind 0 = player, 1 = mob; slot = held hotbar slot
   | { t: C.Owner; cmd: string; arg: string }
   | { t: C.Use; x: number; y: number; z: number; slot: number } // open chest / take soul chest
   | { t: C.Eat; slot: number }
@@ -103,7 +103,7 @@ export function encodeClient(m: ClientMsg): ArrayBuffer {
     case C.Craft: w.str(m.recipe); break;
     case C.InvMove: w.u8(m.from).u8(m.to); break;
     case C.Chat: w.str(m.text); break;
-    case C.Attack: w.u16(m.target).u8(m.kind); break;
+    case C.Attack: w.u16(m.target).u8(m.kind).u8(m.slot); break;
     case C.Owner: w.str(m.cmd).str(m.arg); break;
     case C.Use: w.i16(m.x).i16(m.y).i16(m.z).u8(m.slot); break;
     case C.Eat: w.u8(m.slot); break;
@@ -124,7 +124,7 @@ export function decodeClient(buf: ArrayBuffer): ClientMsg | null {
       case C.Craft: m = { t, recipe: r.str() }; break;
       case C.InvMove: m = { t, from: r.u8(), to: r.u8() }; break;
       case C.Chat: { const text = r.str(); if ([...text].length > MAX_CHAT) return null; m = { t, text }; break; }
-      case C.Attack: m = { t, target: r.u16(), kind: r.u8() }; break;
+      case C.Attack: m = { t, target: r.u16(), kind: r.u8(), slot: r.u8() }; break;
       case C.Owner: m = { t, cmd: r.str(), arg: r.str() }; break;
       case C.Use: m = { t, x: r.i16(), y: r.i16(), z: r.i16(), slot: r.u8() }; break;
       case C.Eat: m = { t, slot: r.u8() }; break;
