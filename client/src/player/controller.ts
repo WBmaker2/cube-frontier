@@ -19,6 +19,10 @@ export const EYE = 1.62;
 export class PlayerController {
   body: PlayerBody;
   fly = false;
+  /** Spectating: no collisions, no block targeting. */
+  ghost = false;
+  /** Teacher pause: the body does not move. */
+  frozen = false;
   target: { hit: [number, number, number]; face: [number, number, number] } | null = null;
   private mining: { key: string; t: number; need: number } | null = null;
   breaking = false;
@@ -31,12 +35,13 @@ export class PlayerController {
   }
 
   solid = (x: number, y: number, z: number) => {
+    if (this.ghost) return false;
     if (!inWorld(x, y, z)) return y < 0;
     return BLOCKS[this.world.get(x, y, z)]?.solid ?? false;
   };
 
   update(dt: number, inp: MoveInput, pitch: number, loaded: boolean) {
-    if (loaded) {
+    if (loaded && !this.frozen) {
       const sprint = inp.sprint && this.sprintAllowed && (inp.forward !== 0 || inp.strafe !== 0);
       this.sprinting = sprint && !this.fly;
       this.body = stepPhysics(this.body, { ...inp, sprint, fly: this.fly }, Math.min(dt, 0.05), this.solid);
@@ -50,6 +55,7 @@ export class PlayerController {
       const b = this.world.get(bx, by, bz);
       return b !== Block.Air && b !== Block.Water;
     });
+    if (this.ghost) this.target = null;
     this.updateMining(dt);
   }
 

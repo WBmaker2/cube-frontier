@@ -8,6 +8,8 @@ import { installIngameUi } from './ingame';
 import { ChatBox, parseChatInput, CHAT_HELP } from './chat';
 import { api, errorText } from '../net/api';
 import { stationsNear } from '@shared/recipes';
+import { journalTitle } from '@shared/journal';
+import { ClassroomUi } from './classroomUi';
 
 /** In-game multiplayer UI: hotbar, stats, status, inventory + crafting (E). Chat is added in a later task. */
 export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud: Hud, _leave: () => void, ctx: { worldId: string; token: string } = { worldId: '', token: '' }) {
@@ -56,9 +58,16 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
     }
   };
   b.listeners.status = (s) => { if (s) hud.toast(s, 4000); };
+  const room = new ClassroomUi(ui, (open) => { game.input.enabled = !open; if (open) document.exitPointerLock?.(); });
+  b.listeners.goal = () => room.setGoal(b.goal);
+  b.listeners.notice = (text) => { room.notice(text); sfx.play('craft'); };
+  b.listeners.mode = () => { room.setPaused(b.paused); hud.setPlayVisible(!b.spectator); };
+  b.listeners.journal = (fresh) => { room.setJournal(b.journal); for (const id of fresh) hud.toast(`탐험 기록: ${journalTitle(id)}`, 3000); };
   b.actionHook = (a) => {
     if (chat.open) return;
-    if (a === 'inventory') toggle();
+    if (room.journalOpen) { if (a === 'journal' || a === 'menu') room.toggleJournal(false); return; }
+    if (a === 'journal' && !panel.open) room.toggleJournal(true);
+    else if (a === 'inventory') toggle();
     else if (a === 'chat' && !panel.open) chat.openInput();
     else if (a === 'menu' && panel.open) toggle(false);
   };

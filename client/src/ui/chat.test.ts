@@ -18,6 +18,17 @@ test('slash commands map to owner commands in Korean or English', () => {
   expect(parseChatInput('/뭐지')).toEqual({ kind: 'help' });
 });
 
+test('classroom commands for the world owner', () => {
+  expect(parseChatInput('/관전')).toEqual({ kind: 'owner', cmd: 'spectate', arg: '' });
+  expect(parseChatInput('/멈춤')).toEqual({ kind: 'owner', cmd: 'pause', arg: '' });
+  expect(parseChatInput('/재개')).toEqual({ kind: 'owner', cmd: 'resume', arg: '' });
+  expect(parseChatInput('/위치')).toEqual({ kind: 'owner', cmd: 'where', arg: '' });
+  expect(parseChatInput('/공지 5분 뒤에 모여요')).toEqual({ kind: 'owner', cmd: 'notice', arg: '5분 뒤에 모여요' });
+  expect(parseChatInput('/공지')).toEqual({ kind: 'help' });
+  expect(parseChatInput('/과제 수정 제단 2')).toEqual({ kind: 'owner', cmd: 'goal', arg: '수정 제단 2' });
+  expect(parseChatInput('/과제 끝')).toEqual({ kind: 'owner', cmd: 'goal', arg: '끝' });
+});
+
 test('chat box shows at most 8 recent lines and uses text, not HTML', () => {
   const root = document.createElement('div');
   const box = new ChatBox(root, () => {});

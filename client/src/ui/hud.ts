@@ -67,6 +67,8 @@ export class Hud {
     this.airBar.hidden = air >= 10;
     this.air.style.width = `${(Math.max(0, air) / 10) * 100}%`;
   }
+  /** Spectators hold nothing: hide the hotbar and the bars. */
+  setPlayVisible(v: boolean) { this.hot.hidden = !v; this.bars.hidden = !v; }
   setInfo(lines: string[]) { clear(this.info); lines.forEach((l) => this.info.append(h('div', {}, l))); }
   toast(text: string, ms = 2500) {
     this.toastEl?.remove();

@@ -18,11 +18,15 @@ export class MultiBackend implements GameBackend {
   inventory: (Stack | null)[] = [];
   stats = { hp: 10, stamina: 10, air: 10 };
   creative = false; pvp = false; isOwner = false;
+  spectator = false; paused = false;
+  journal: string[] = [];
+  goal = { text: '', have: 0, need: 0 };
   readonly remotes = new RemotePlayers();
   readonly mobs = new RemoteMobs();
   private deltas = new Map<string, SubDelta>();
   private clock = { serverNow: 0, at: 0, epoch: 0 };
-  listeners: { inv?: () => void; stats?: () => void; chat?: (from: string, text: string, system: boolean) => void; error?: (code: string) => void; status?: (s: string) => void } = {};
+  listeners: { inv?: () => void; stats?: () => void; chat?: (from: string, text: string, system: boolean) => void; error?: (code: string) => void; status?: (s: string) => void;
+    mode?: () => void; journal?: (fresh: string[]) => void; goal?: () => void; notice?: (text: string) => void } = {};
 
   constructor(readonly net: NetClient) {
     net.on(S.SubDelta, (m) => {
@@ -48,10 +52,23 @@ export class MultiBackend implements GameBackend {
     net.on(S.Inv, (m) => { this.inventory = m.slots; this.listeners.inv?.(); });
     net.on(S.Stats, (m) => { this.stats = { hp: m.hp, stamina: m.stamina, air: m.air }; this.listeners.stats?.(); });
     net.on(S.Chat, (m) => this.listeners.chat?.(m.from, m.text, m.system));
+    net.on(S.Mode, (m) => { this.spectator = m.spectator; this.paused = m.paused; this.applyMode(); this.listeners.mode?.(); });
+    net.on(S.Journal, (m) => { this.journal = m.ids; this.listeners.journal?.(m.fresh); });
+    net.on(S.Goal, (m) => { this.goal = { text: m.text, have: m.have, need: m.need }; this.listeners.goal?.(); });
+    net.on(S.Notice, (m) => this.listeners.notice?.(m.text));
     net.on(S.Correct, (m) => { if (this.game) { this.game.player.body.pos = [m.x, m.y, m.z]; this.game.player.body.vel = [0, 0, 0]; } });
     net.on('error', (c) => this.listeners.error?.(c));
     net.on('close', () => this.listeners.status?.('연결이 끊겼어요. 다시 연결하는 중…'));
     net.on('open', () => this.listeners.status?.(''));
+  }
+
+  /** Spectating flies through walls; a pause freezes the body. */
+  private applyMode() {
+    const pl = this.game?.player; if (!pl) return;
+    pl.ghost = this.spectator; pl.frozen = this.paused;
+    if (this.spectator) pl.fly = true;
+    else if (!this.creative) pl.fly = false;
+    pl.body.vel = [0, 0, 0];
   }
 
   setClock(now: number, epoch: number) { this.clock = { serverNow: now, at: performance.now(), epoch }; }
@@ -66,12 +83,13 @@ export class MultiBackend implements GameBackend {
   heldItem() { return this.inventory[this.selected]?.item ?? null; }
 
   breakBlock(x: number, y: number, z: number) {
+    if (this.spectator || this.paused) return;
     this.net.send({ t: C.BlockReq, op: 0, x, y, z, block: 0, slot: this.selected });
     this.game.world.store.set(x, y, z, Block.Air); // prediction; server echoes or corrects
   }
   placeBlock(x: number, y: number, z: number) {
     const item = this.heldItem();
-    if (item == null || item >= 256) return;
+    if (item == null || item >= 256 || this.spectator || this.paused) return;
     this.net.send({ t: C.BlockReq, op: 1, x, y, z, block: item, slot: this.selected });
     this.game.world.store.set(x, y, z, item as Block);
   }
@@ -89,13 +107,15 @@ export class MultiBackend implements GameBackend {
   moveSlot(from: number, to: number) { this.net.send({ t: C.InvMove, from, to }); }
   onHotbar(i: number) { this.selected = Math.max(0, Math.min(7, i)); this.listeners.inv?.(); }
   onHotbarScroll(d: 1 | -1) { this.selected = (this.selected + d + 8) % 8; this.listeners.inv?.(); }
-  onAction(game: Game, a: Action) { if (a === 'fly' && this.creative) game.player.fly = !game.player.fly; this.actionHook?.(a); }
+  onAction(game: Game, a: Action) { if (a === 'fly' && this.creative && !this.spectator) game.player.fly = !game.player.fly; this.actionHook?.(a); }
   actionHook?: (a: Action) => void;
 
   timeOfDay() { return timeOfDay(this.serverNow(), this.clock.epoch); }
 
   tick(game: Game) {
+    if (!this.game) { this.game = game; this.applyMode(); }
     this.game = game;
+    if (this.paused) { this.remotes.update(performance.now()); this.mobs.update(performance.now(), game.player.body.pos as [number, number, number]); return; }
     const p = game.player.body.pos;
     game.player.sprintAllowed = this.creative || this.stats.stamina > 0;
     const flags = (game.player.fly ? 4 : 0) | (game.player.body.onGround ? 2 : 0) | (game.player.sprinting ? MOVE_SPRINT : 0);
@@ -107,6 +127,7 @@ export class MultiBackend implements GameBackend {
   attach(scene: THREE.Scene) { scene.add(this.remotes.group, this.mobs.group); }
 
   tryAttack(game: Game) {
+    if (this.spectator || this.paused) return true; // swallow the click: nothing to hit or mine
     const cam = game.camera, dir = new THREE.Vector3();
     cam.getWorldDirection(dir);
     const o = [cam.position.x, cam.position.y, cam.position.z], d = [dir.x, dir.y, dir.z];

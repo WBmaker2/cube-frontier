@@ -1,10 +1,10 @@
 import type { MoveInput } from './physics';
 
 export type InputMode = 'mouse' | 'touchpad' | 'drag';
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'down' | 'inventory' | 'chat' | 'fly' | 'menu';
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'down' | 'inventory' | 'chat' | 'fly' | 'menu' | 'journal';
 export const DEFAULT_KEYS: Record<Action, string> = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', down: 'ControlLeft',
-  inventory: 'KeyE', chat: 'Enter', fly: 'KeyF', menu: 'Escape',
+  inventory: 'KeyE', chat: 'Enter', fly: 'KeyF', menu: 'Escape', journal: 'KeyJ',
 };
 
 export interface InputEvents {

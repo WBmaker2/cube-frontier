@@ -58,3 +58,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1b1e;font-family:sy
 .tknob{position:absolute;left:36px;top:36px;width:40px;height:40px;border-radius:50%;background:rgba(242,184,75,.7)}
 .tbtn{position:fixed;width:64px;height:64px;border-radius:50%;border:2px solid rgba(232,241,239,.35);background:rgba(10,28,32,.6);color:var(--ink);font-size:13px;font-weight:700}
 .tbreak{right:110px;bottom:40px}.tplace{right:30px;bottom:110px}.tjump{right:30px;bottom:30px;width:72px;height:72px}.tbag{right:30px;top:60px;width:52px;height:52px}
+.hotbar[hidden],.bars[hidden]{display:none}
+.goal{position:fixed;top:56px;left:50%;transform:translateX(-50%);width:min(360px,80vw);background:var(--panel);padding:6px 12px;border-radius:10px;font-size:13px;pointer-events:none;text-align:center}
+.goal .bar{margin:4px 0 0}.goal .bar>i{background:#7bc86c}
+.banner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);background:var(--panel);padding:14px 22px;border-radius:14px;font-size:20px;font-weight:700;pointer-events:none;max-width:80vw;text-align:center}
+.banner.notice{top:28%}
+.goal[hidden],.banner[hidden],.journal[hidden]{display:none}
+.jlist{max-height:55vh;overflow:auto;margin:8px 0;text-align:left}
+.jentry{display:flex;flex-direction:column;padding:6px 8px;border-radius:8px;margin:4px 0;background:rgba(0,0,0,.25);opacity:.7}
+.jentry.got{opacity:1;background:rgba(123,200,108,.2)}.jentry span{font-size:12px;opacity:.85}
