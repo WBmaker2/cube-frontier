@@ -42,6 +42,20 @@ export class WorldCore {
     onTick?: () => void;
   } = {};
 
+  /** Adds a system's hooks on top of existing ones: onMessage stops at the first handler that returns true, canPlace needs every system to agree, the rest all run. */
+  addHooks(h: WorldCore['hooks']) {
+    const prev = { ...this.hooks };
+    const both = <K extends keyof WorldCore['hooks']>(k: K) => (prev[k] && h[k] ? true : false);
+    this.hooks = {
+      onMessage: both('onMessage') ? (p, m) => prev.onMessage!(p, m) || h.onMessage!(p, m) : prev.onMessage ?? h.onMessage,
+      canPlace: both('canPlace') ? (p, b, s) => prev.canPlace!(p, b, s) && h.canPlace!(p, b, s) : prev.canPlace ?? h.canPlace,
+      onBlockBroken: both('onBlockBroken') ? (...a) => { prev.onBlockBroken!(...a); h.onBlockBroken!(...a); } : prev.onBlockBroken ?? h.onBlockBroken,
+      onPlaced: both('onPlaced') ? (...a) => { prev.onPlaced!(...a); h.onPlaced!(...a); } : prev.onPlaced ?? h.onPlaced,
+      onJoin: both('onJoin') ? (p) => { prev.onJoin!(p); h.onJoin!(p); } : prev.onJoin ?? h.onJoin,
+      onTick: both('onTick') ? () => { prev.onTick!(); h.onTick!(); } : prev.onTick ?? h.onTick,
+    };
+  }
+
   constructor(private init: WorldInit) {
     this.seats = { online: new Set(), reserved: new Map(), ownerKey: init.ownerKey };
     this.mode = init.mode; this.pvp = init.pvp ?? false;

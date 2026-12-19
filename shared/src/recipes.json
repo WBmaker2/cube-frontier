@@ -1,0 +1,720 @@
+[
+ {
+  "id": "silverbirch_plank",
+  "out": {
+   "item": 9,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 8,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "redmaple_plank",
+  "out": {
+   "item": 11,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 10,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "stick_silverbirch",
+  "out": {
+   "item": 256,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 2
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "stick_redmaple",
+  "out": {
+   "item": 256,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 2
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "workshop_anvil",
+  "out": {
+   "item": 17,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 29,
+    "count": 3
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "wool",
+  "out": {
+   "item": 30,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 260,
+    "count": 3
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "lantern_shroom",
+  "out": {
+   "item": 21,
+   "count": 2
+  },
+  "in": [
+   {
+    "item": 265,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "smelter_pot",
+  "out": {
+   "item": 18,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 29,
+    "count": 6
+   },
+   {
+    "item": 7,
+    "count": 2
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "chest_silverbirch",
+  "out": {
+   "item": 19,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 6
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "chest_redmaple",
+  "out": {
+   "item": 19,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 6
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "ladder",
+  "out": {
+   "item": 22,
+   "count": 3
+  },
+  "in": [
+   {
+    "item": 256,
+    "count": 5
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "door_silverbirch",
+  "out": {
+   "item": 23,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 5
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "door_redmaple",
+  "out": {
+   "item": 23,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 5
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "crystal_altar",
+  "out": {
+   "item": 28,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 259,
+    "count": 3
+   },
+   {
+    "item": 29,
+    "count": 8
+   },
+   {
+    "item": 265,
+    "count": 4
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "glass",
+  "out": {
+   "item": 20,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 5,
+    "count": 2
+   }
+  ],
+  "station": "smelter"
+ },
+ {
+  "id": "copper_ingot",
+  "out": {
+   "item": 257,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 13,
+    "count": 1
+   }
+  ],
+  "station": "smelter"
+ },
+ {
+  "id": "iron_ingot",
+  "out": {
+   "item": 258,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 14,
+    "count": 1
+   }
+  ],
+  "station": "smelter"
+ },
+ {
+  "id": "roast_rabbit",
+  "out": {
+   "item": 263,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 261,
+    "count": 1
+   }
+  ],
+  "station": "smelter"
+ },
+ {
+  "id": "roast_sheep",
+  "out": {
+   "item": 263,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 262,
+    "count": 1
+   }
+  ],
+  "station": "smelter"
+ },
+ {
+  "id": "hammer_wood_silverbirch",
+  "out": {
+   "item": 301,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 4
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "hammer_wood_redmaple",
+  "out": {
+   "item": 301,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 4
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "hammer_greystone",
+  "out": {
+   "item": 302,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 29,
+    "count": 4
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "hammer_copper",
+  "out": {
+   "item": 303,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 257,
+    "count": 4
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "hammer_iron",
+  "out": {
+   "item": 304,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 258,
+    "count": 4
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "hammer_sapphire",
+  "out": {
+   "item": 305,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 259,
+    "count": 4
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "altar"
+ },
+ {
+  "id": "axe_wood_silverbirch",
+  "out": {
+   "item": 311,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 3
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "axe_wood_redmaple",
+  "out": {
+   "item": 311,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 3
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "axe_greystone",
+  "out": {
+   "item": 312,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 29,
+    "count": 3
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "axe_copper",
+  "out": {
+   "item": 313,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 257,
+    "count": 3
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "axe_iron",
+  "out": {
+   "item": 314,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 258,
+    "count": 3
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "axe_sapphire",
+  "out": {
+   "item": 315,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 259,
+    "count": 3
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "altar"
+ },
+ {
+  "id": "shovel_wood_silverbirch",
+  "out": {
+   "item": 321,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "shovel_wood_redmaple",
+  "out": {
+   "item": 321,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "shovel_greystone",
+  "out": {
+   "item": 322,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 29,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "shovel_copper",
+  "out": {
+   "item": 323,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 257,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "shovel_iron",
+  "out": {
+   "item": 324,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 258,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "shovel_sapphire",
+  "out": {
+   "item": 325,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 259,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "altar"
+ },
+ {
+  "id": "dagger_wood_silverbirch",
+  "out": {
+   "item": 341,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "dagger_wood_redmaple",
+  "out": {
+   "item": 341,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "dagger_greystone",
+  "out": {
+   "item": 342,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 29,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "dagger_copper",
+  "out": {
+   "item": 343,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 257,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "dagger_iron",
+  "out": {
+   "item": 344,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 258,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "dagger_sapphire",
+  "out": {
+   "item": 345,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 259,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 2
+   }
+  ],
+  "station": "altar"
+ }
+]

@@ -1,0 +1,95 @@
+import { makeWorld, join } from './helpers';
+import { C, S } from '../../shared/src/protocol';
+import { Block } from '../../shared/src/blocks';
+import { ItemId } from '../../shared/src/items';
+import { installInventory } from '../src/world/inventorySystem';
+import { countItem } from '../../shared/src/inventory';
+
+function setup() {
+  const w = makeWorld({ mode: 'survival' });
+  installInventory(w.core);
+  return w;
+}
+
+test('joining player receives their inventory', () => {
+  const { core } = setup();
+  const a = join(core, 'a');
+  expect(a.conn.last(S.Inv)?.slots.length).toBe(36);
+});
+
+test('craft without materials is refused and the server inventory is resent', () => {
+  const { core } = setup();
+  const a = join(core, 'a');
+  a.conn.sent = [];
+  a.send({ t: C.Craft, recipe: 'silverbirch_plank' });
+  const inv = a.conn.last(S.Inv);
+  expect(inv).toBeTruthy();
+  expect(inv!.slots.every((s) => s === null)).toBe(true);
+});
+
+test('craft with materials updates the inventory', () => {
+  const { core } = setup();
+  const a = join(core, 'a');
+  const p = [...core.players.values()][0];
+  p.inventory[0] = { item: Block.SilverBirchLog, count: 1 };
+  a.send({ t: C.Craft, recipe: 'silverbirch_plank' });
+  expect(countItem({ slots: p.inventory }, Block.SilverBirchPlank)).toBe(4);
+  expect(countItem({ slots: a.conn.last(S.Inv)!.slots }, Block.SilverBirchPlank)).toBe(4);
+});
+
+test('anvil recipes need an anvil within 4 blocks', () => {
+  const { core } = setup();
+  const a = join(core, 'a');
+  const p = [...core.players.values()][0];
+  p.inventory[0] = { item: Block.SilverBirchPlank, count: 10 };
+  p.inventory[1] = { item: ItemId.Stick, count: 5 };
+  core.teleport(a.conn.id, [500.5, 100, 500.5]);
+  a.send({ t: C.Craft, recipe: 'hammer_wood_silverbirch' });
+  expect(countItem({ slots: p.inventory }, Block.SilverBirchPlank)).toBe(10);
+  core.setBlock(502, 100, 500, Block.WorkshopAnvil);
+  a.send({ t: C.Craft, recipe: 'hammer_wood_silverbirch' });
+  expect(countItem({ slots: p.inventory }, Block.SilverBirchPlank)).toBeLessThan(10);
+});
+
+test('survival: breaking gives a drop, placing needs and uses the item in that slot', () => {
+  const { core } = setup();
+  const a = join(core, 'a');
+  const p = [...core.players.values()][0];
+  core.setBlock(512, 60, 512, Block.Sand);
+  core.teleport(a.conn.id, [512.5, 61, 514.5]);
+  a.send({ t: C.BlockReq, op: 0, x: 512, y: 60, z: 512, block: 0, slot: 0 });
+  expect(countItem({ slots: p.inventory }, Block.Sand)).toBe(1);
+  const slot = p.inventory.findIndex((s) => s?.item === Block.Sand);
+  a.send({ t: C.BlockReq, op: 1, x: 512, y: 60, z: 512, block: Block.Glass, slot });
+  expect(core.lastRejection).toBe('NO_ITEM');
+  a.send({ t: C.BlockReq, op: 1, x: 512, y: 60, z: 512, block: Block.Sand, slot });
+  expect(core.blockAt(512, 60, 512)).toBe(Block.Sand);
+  expect(countItem({ slots: p.inventory }, Block.Sand)).toBe(0);
+});
+
+test('creative: placing does not need items', () => {
+  const { core } = makeWorld({ mode: 'creative' });
+  installInventory(core);
+  const a = join(core, 'a');
+  core.teleport(a.conn.id, [512.5, 101, 514.5]);
+  a.send({ t: C.BlockReq, op: 1, x: 512, y: 100, z: 512, block: Block.Glass, slot: 0 });
+  expect(core.blockAt(512, 100, 512)).toBe(Block.Glass);
+});
+
+test('InvMove swaps slots on the server and echoes the inventory', () => {
+  const { core } = setup();
+  const a = join(core, 'a');
+  const p = [...core.players.values()][0];
+  p.inventory[0] = { item: Block.Dirt, count: 3 };
+  a.send({ t: C.InvMove, from: 0, to: 9 });
+  expect(p.inventory[9]).toEqual({ item: Block.Dirt, count: 3 });
+  expect(a.conn.last(S.Inv)!.slots[9]).toEqual({ item: Block.Dirt, count: 3 });
+});
+
+test('creative: a new player gets a starter hotbar of building blocks', () => {
+  const { core } = makeWorld({ mode: 'creative' });
+  installInventory(core);
+  const a = join(core, 'a');
+  const slots = a.conn.last(S.Inv)!.slots;
+  expect(slots.slice(0, 8).every((s) => s && s.item < 256)).toBe(true);
+});

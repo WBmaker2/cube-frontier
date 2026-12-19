@@ -72,6 +72,8 @@ export class MultiBackend implements GameBackend {
     this.net.send({ t: C.BlockReq, op: 1, x, y, z, block: item, slot: this.selected });
     this.game.world.store.set(x, y, z, item as Block);
   }
+  craft(recipe: string) { this.net.send({ t: C.Craft, recipe }); }
+  moveSlot(from: number, to: number) { this.net.send({ t: C.InvMove, from, to }); }
   onHotbar(i: number) { this.selected = Math.max(0, Math.min(7, i)); this.listeners.inv?.(); }
   onHotbarScroll(d: 1 | -1) { this.selected = (this.selected + d + 8) % 8; this.listeners.inv?.(); }
   onAction(game: Game, a: Action) { if (a === 'fly' && this.creative) game.player.fly = !game.player.fly; this.actionHook?.(a); }

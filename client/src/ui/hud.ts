@@ -37,7 +37,7 @@ export class Hud {
     });
   }
 
-  private icon(item: number): HTMLCanvasElement | null {
+  icon(item: number): HTMLCanvasElement | null {
     if (item >= 256) return null;
     if (this.iconCache.has(item)) return this.iconCache.get(item)!.cloneNode(true) as HTMLCanvasElement;
     const cell = this.atlas.meta.tiles[tileName(item as Block, 0)];
