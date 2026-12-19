@@ -49,7 +49,8 @@ async function startSingle() {
   const { loadSettings } = await import('./ui/settings');
   const s = loadSettings();
   const atlas = await loadAtlas(BASE);
-  const backend = new SingleBackend(worldId, db);
+  let hud: Hud | null = null;
+  const backend = new SingleBackend(worldId, db, () => hud?.toast('저장 공간을 더 이상 쓸 수 없어서 지금부터는 저장되지 않아요. ' + DIAG_HELP.indexedDb, 8000));
   const game = new Game(canvas, backend, {
     seed: meta.seed!, spawn: meta.pos ?? spawnPoint(meta.seed!), viewDist: s.viewDist, renderScale: s.renderScale,
     inputMode: s.inputMode, sensitivity: s.sensitivity, atlas,
@@ -57,7 +58,7 @@ async function startSingle() {
   backend.game = game;
   game.world.transform = (cx, cy, cz, d) => backend.transform(cx, cy, cz, d);
   clear(ui);
-  const hud = new Hud(ui, atlas);
+  hud = new Hud(ui, atlas);
   if (!db) hud.toast(DIAG_HELP.indexedDb, 6000);
   else hud.toast('클릭해서 시작 · WASD 이동 · 클릭 길게 부수기 · 오른쪽 클릭 놓기 · F 비행', 6000);
   let lastSel = -1;

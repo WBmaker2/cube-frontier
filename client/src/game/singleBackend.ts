@@ -13,7 +13,10 @@ export class SingleBackend implements GameBackend {
   private saveTimer = 0;
   private start = Date.now();
   game!: Game;
-  constructor(private worldId: string, private db: LocalDb | null) {}
+  constructor(private worldId: string, private db: LocalDb | null, private onStorageLost: () => void = () => {}) {}
+
+  /** IndexedDB can be cleared or closed mid-game (another tab, quota, policy): stop saving and warn once. */
+  private lose() { if (!this.db) return; this.db = null; this.onStorageLost(); }
 
   heldItem() { return HOTBAR_BLOCKS[this.selected]; }
   hotbar() { return HOTBAR_BLOCKS.map((b) => ({ item: b, count: 1 })); }
@@ -43,21 +46,24 @@ export class SingleBackend implements GameBackend {
 
   async flush() {
     if (!this.db) { this.dirtySubs.clear(); return; }
+    const db = this.db;
     const subs = [...this.dirtySubs]; this.dirtySubs.clear();
-    for (const k of subs) {
-      const [cx, cy, cz] = k.split(',').map(Number);
-      const d = this.game.world.store.getSub(cx, cy, cz);
-      if (d) await this.db.saveSub(this.worldId, cx, cy, cz, d);
-    }
-    const [x, y, z] = this.game.player.body.pos;
-    const meta = (await this.db.loadMeta(this.worldId)) ?? {};
-    await this.db.saveMeta(this.worldId, { ...meta, pos: [x, y, z], savedAt: Date.now() });
+    try {
+      for (const k of subs) {
+        const [cx, cy, cz] = k.split(',').map(Number);
+        const d = this.game.world.store.getSub(cx, cy, cz);
+        if (d) await db.saveSub(this.worldId, cx, cy, cz, d);
+      }
+      const [x, y, z] = this.game.player.body.pos;
+      const meta = (await db.loadMeta(this.worldId)) ?? {};
+      await db.saveMeta(this.worldId, { ...meta, pos: [x, y, z], savedAt: Date.now() });
+    } catch { this.lose(); }
   }
 
   /** Overlay saved subs on freshly generated terrain. */
   async transform(cx: number, cy: number, cz: number, data: Uint8Array) {
-    const saved = this.db ? await this.db.loadSub(this.worldId, cx, cy, cz) : null;
-    return saved ?? data;
+    if (!this.db) return data;
+    try { return (await this.db.loadSub(this.worldId, cx, cy, cz)) ?? data; } catch { this.lose(); return data; }
   }
 
   dispose() { void this.flush(); }
