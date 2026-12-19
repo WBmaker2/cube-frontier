@@ -70,7 +70,7 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
         const worldId = String(b.worldId ?? '');
         if (!/^[a-f0-9]{16}$/.test(worldId)) return json({ error: 'NOT_FOUND' }, 404, cors);
         const r = await env.WORLD.get(env.WORLD.idFromName(worldId)).fetch(new Request(`https://world/report-context?slot=${Number(b.targetPlayerId) | 0}`));
-        if (!r.ok) return json({ error: 'NOT_FOUND' }, 404, cors);
+        if (!r.ok) return json({ error: 'TARGET_GONE' }, 404, cors);
         out = await lobby.createReport(tok, worldId, (await r.json()) as any, String(b.reason ?? '').slice(0, 200));
       }
       else return null;
