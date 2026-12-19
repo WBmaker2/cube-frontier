@@ -2,7 +2,7 @@ import { Block } from '../../../shared/src/blocks';
 import { C, S, type Stack } from '../../../shared/src/protocol';
 import { ITEMS, attackDamage } from '../../../shared/src/items';
 import { addItem, takeFromSlot } from '../../../shared/src/inventory';
-import { fallDamage, staminaCost, MAX_HP, MAX_STAMINA, MOVE_GROUND, MOVE_FLY, MOVE_SPRINT } from '../../../shared/src/survival';
+import { fallDamage, staminaCost, MAX_HP, MAX_STAMINA, MOVE_SPRINT } from '../../../shared/src/survival';
 import { inWorld } from '../../../shared/src/coords';
 import type { WorldCore, PlayerState } from './WorldCore';
 import { sendInv } from './inventorySystem';
@@ -52,7 +52,7 @@ export function installSurvival(core: WorldCore) {
     onMoved: (p, prevY) => {
       if (!survival() || p.dead) return;
       const y = p.pos[1];
-      const landed = (p.flags & (MOVE_GROUND | MOVE_FLY)) !== 0 || feetBlock(p) === Block.Water;
+      const landed = core.onGround(p.pos); // derived on the server; the client's ground flag is not trusted
       if (landed) {
         if (p.fallPeak != null) { const d = fallDamage(p.fallPeak - y); p.fallPeak = null; if (d && feetBlock(p) !== Block.Water) core.damage(p, d, 'fall'); }
       } else if (y < prevY) p.fallPeak = Math.max(p.fallPeak ?? prevY, prevY);

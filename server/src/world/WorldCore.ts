@@ -3,6 +3,7 @@ import { toSub, subKey, SUBS_Y, subInWorld } from '../../../shared/src/coords';
 import { generateSub, spawnPoint } from '../../../shared/src/worldgen';
 import { encodeDelta, type SubDelta } from '../../../shared/src/delta';
 import { C, S, decodeClient, encodeServer, type ClientMsg, type ServerMsg, type Stack } from '../../../shared/src/protocol';
+import { MOVE_FLY } from '../../../shared/src/survival';
 import { admit, RESERVE_MS, MAX_PLAYERS, type Conn, type SeatState } from './session';
 import { validateBlockReq, type BlockReject } from './blockRules';
 import type { WorldPersist, PlayerRecord } from './persistence';
@@ -16,12 +17,15 @@ export interface PlayerState {
   sentCols: Set<string>; badMsgs: number; lastChatAt: number;
   inventory: (Stack | null)[]; stats: { hp: number; stamina: number };
   dead: boolean; fallPeak: number | null; mudMs: number; lastHitAt: number; mutedUntil: number;
+  /** Movement checks: metres left this second, height gained since last support, time airborne. */
+  moveBudget: number; airRise: number; airMs: number;
 }
 
 const DELTA_RADIUS = 8; // sub columns
 export const FLUSH_MS = 30_000;
 const MAX_BAD = 10;
 const EYE = 1.62;
+const MOVE_MARGIN = 1.2, HALF_W = 0.3, MAX_JUMP = 1.6, HOVER_MS = 1500;
 
 export class WorldCore {
   readonly seats: SeatState;
@@ -103,8 +107,10 @@ export class WorldCore {
       sentCols: new Set(), badMsgs: 0, lastChatAt: 0,
       inventory: rec?.inventory ?? [], stats: rec?.stats ?? { hp: 10, stamina: 10 },
       dead: false, fallPeak: null, mudMs: 0, lastHitAt: 0, mutedUntil: who.mutedUntil ?? 0,
+      moveBudget: 0, airRise: 0, airMs: 0,
     };
     this.players.set(conn.id, p);
+    this.resetMovement(p);
     this.send(p, { t: S.Welcome, seed: this.init.seed, playerId: slot, spawn: p.pos, epoch: this.epoch, now: this.now, pvp: this.pvp, mode: this.mode === 'creative' ? 1 : 0, isOwner });
     for (const o of this.players.values()) {
       if (o === p) continue;
@@ -160,23 +166,59 @@ export class WorldCore {
     }
   }
 
+  /** Walking speed with a 20 % margin; the budget refills with real time, so sending more messages buys nothing. */
+  private moveRate(p: PlayerState) { return (this.mode === 'creative' ? 10 : this.allowSprint(p) ? 5.6 : 4.3) * MOVE_MARGIN; }
+  private resetMovement(p: PlayerState) { p.moveBudget = this.moveRate(p) + 0.5; p.airRise = 0; p.airMs = 0; p.lastMoveAt = this.now; }
+  private climbable(x: number, y: number, z: number) { const b = this.inWorldBlock(Math.floor(x), Math.floor(y + 0.05), Math.floor(z)); return b === Block.Water || b === Block.Ladder; }
+  /** Server-derived ground: a solid block under any corner of the feet, or water/ladder at the feet. */
+  onGround(pos: readonly number[]) {
+    const [x, y, z] = pos;
+    if (this.climbable(x, y, z)) return true;
+    const by = Math.floor(y - 0.05);
+    for (const dx of [-HALF_W, HALF_W]) for (const dz of [-HALF_W, HALF_W]) if (this.isSolid(Math.floor(x + dx), by, Math.floor(z + dz))) return true;
+    return false;
+  }
+  private insideWall(x: number, y: number, z: number) { return this.isSolid(Math.floor(x), Math.floor(y + 0.05), Math.floor(z)) || this.isSolid(Math.floor(x), Math.floor(y + 1.2), Math.floor(z)); }
+
   private onMove(p: PlayerState, m: Extract<ClientMsg, { t: C.Move }>) {
     const now = this.now;
-    const dt = Math.min(1, Math.max(0.05, (now - p.lastMoveAt) / 1000));
-    const speed = (this.mode === 'creative' ? 10 : this.allowSprint(p) ? 5.6 : 4.3) * 1.5;
+    const elapsed = Math.min(2, Math.max(0, (now - p.lastMoveAt) / 1000));
+    p.lastMoveAt = now;
+    const rate = this.moveRate(p);
+    p.moveBudget = Math.min(rate + 0.5, p.moveBudget + rate * elapsed);
+    const survival = this.mode !== 'creative';
     const horiz = Math.hypot(m.x - p.pos[0], m.z - p.pos[2]);
     const up = m.y - p.pos[1];
-    const maxUp = (this.mode === 'creative' ? 10 * 1.5 * dt : 9 * dt) + 1.5;
-    if (horiz > speed * dt + 0.5 || up > maxUp || m.y < -1 || m.y > 200) {
-      this.send(p, { t: S.Correct, x: p.pos[0], y: p.pos[1], z: p.pos[2] });
-      p.lastMoveAt = now;
-      return;
-    }
+    const wasGrounded = this.onGround(p.pos);
+    if (wasGrounded) { p.airRise = 0; p.airMs = 0; }
+    let bad = horiz > p.moveBudget || m.y < -1 || m.y > 200
+      || (this.insideWall(m.x, m.y, m.z) && !this.insideWall(p.pos[0], p.pos[1], p.pos[2]));
+    if (!survival) bad ||= up > 10 * MOVE_MARGIN * Math.max(elapsed, 0.05) + 1.5;
+    else if (up > 0) bad ||= up > 9 * Math.max(elapsed, 0.05) + 1.5 || (!this.climbable(m.x, m.y, m.z) && p.airRise + up > MAX_JUMP);
+    if (bad) { this.send(p, { t: S.Correct, x: p.pos[0], y: p.pos[1], z: p.pos[2] }); return; }
+    p.moveBudget -= horiz;
+    if (up > 0) p.airRise += up;
     const oldCol = `${p.pos[0] >> 4},${p.pos[2] >> 4}`;
     const prevY = p.pos[1];
-    p.pos = [m.x, m.y, m.z]; p.yaw = m.yaw; p.pitch = m.pitch; p.flags = m.flags; p.lastMoveAt = now;
+    p.pos = [m.x, m.y, m.z]; p.yaw = m.yaw; p.pitch = m.pitch;
+    p.flags = survival ? m.flags & ~MOVE_FLY : m.flags;
+    if (survival && !this.onGround(p.pos)) {
+      p.airMs += elapsed * 1000;
+      // A jump or a fall lasts well under this; staying up longer without dropping is hovering.
+      if (p.airMs > HOVER_MS && m.y >= prevY) { this.dropToGround(p, prevY); return; }
+    } else p.airMs = 0;
     this.hooks.onMoved?.(p, prevY);
     if (`${m.x >> 4},${m.z >> 4}` !== oldCol) this.sendNearbyDeltas(p);
+  }
+
+  private dropToGround(p: PlayerState, prevY: number) {
+    const [x, , z] = p.pos;
+    let y = Math.floor(p.pos[1]);
+    while (y > 0 && !this.onGround([x, y, z])) y--;
+    p.fallPeak = Math.max(p.fallPeak ?? prevY, prevY, p.pos[1]);
+    p.pos = [x, y, z]; p.airRise = 0; p.airMs = 0;
+    this.send(p, { t: S.Correct, x, y, z });
+    this.hooks.onMoved?.(p, prevY);
   }
 
   private onBlockReq(p: PlayerState, m: Extract<ClientMsg, { t: C.BlockReq }>) {
@@ -271,7 +313,7 @@ export class WorldCore {
   }
   teleport(connId: string, pos: [number, number, number]) {
     const p = this.players.get(connId); if (!p) return;
-    p.pos = [...pos]; p.fallPeak = null; this.sendNearbyDeltas(p);
+    p.pos = [...pos]; p.fallPeak = null; this.resetMovement(p); this.sendNearbyDeltas(p);
   }
 
   // ---------- health ----------
@@ -287,7 +329,7 @@ export class WorldCore {
   respawn(p: PlayerState) {
     if (!p.dead) return;
     p.dead = false; p.stats.hp = 10; p.stats.stamina = Math.max(p.stats.stamina, 5);
-    p.pos = [...this.spawn]; p.fallPeak = null; p.mudMs = 0;
+    p.pos = [...this.spawn]; p.fallPeak = null; p.mudMs = 0; this.resetMovement(p);
     this.send(p, { t: S.Correct, x: p.pos[0], y: p.pos[1], z: p.pos[2] });
     this.sendStats(p); this.sendNearbyDeltas(p);
   }

@@ -18,8 +18,10 @@ test('falling 6 blocks costs 3 hp', () => {
   const w = setup();
   const a = join(w.core, 'a');
   const p = player(w.core);
+  for (let y = 74; y <= 82; y++) w.core.setBlock(500, y, 500, Block.Air);
+  w.core.setBlock(500, 73, 500, Block.Greystone); // the ground is derived on the server
   w.core.teleport(a.conn.id, [500.5, 80, 500.5]);
-  for (let y = 80; y >= 74; y -= 1) { w.advance(100); a.send({ t: C.Move, x: 500.5, y, z: 500.5, yaw: 0, pitch: 0, flags: y === 74 ? 2 : 0 }); }
+  for (let y = 80; y >= 74; y -= 1) { w.advance(100); a.send({ t: C.Move, x: 500.5, y, z: 500.5, yaw: 0, pitch: 0, flags: 0 }); }
   expect(p.stats.hp).toBe(7);
   expect(a.conn.last(S.Stats)?.hp).toBe(7);
 });
