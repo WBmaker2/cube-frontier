@@ -13,7 +13,9 @@
     "build": "npm run build -w client",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit && tsc -p server/test/tsconfig.json --noEmit",
     "check-assets": "tsx tools/check-assets.ts .",
-    "build-atlas": "tsx tools/build-atlas.ts assets/raw/tiles client/public/assets"
+    "build-atlas": "tsx tools/build-atlas.ts assets/raw/tiles client/public/assets",
+    "loadtest": "tsx tools/loadtest.ts",
+    "size-budget": "tsx tools/size-budget.ts client/dist"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",

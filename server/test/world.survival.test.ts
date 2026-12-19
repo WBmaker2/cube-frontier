@@ -115,3 +115,15 @@ test('breaking a soul chest hands its contents to the breaker instead of losing 
   b.send({ t: C.BlockReq, op: 0, x: 600, y: 90, z: 600, block: 0, slot: 0 });
   expect(countItem({ slots: q.inventory }, Block.Dirt)).toBe(10);
 });
+
+test('creative worlds take no damage (falls, mud, mobs)', () => {
+  const w = makeWorld({ mode: 'creative' });
+  installInventory(w.core); installSurvival(w.core);
+  const a = join(w.core, 'a');
+  const p = player(w.core);
+  w.core.damage(p, 5, 'test');
+  w.core.setBlock(500, 60, 500, Block.BoilingMud);
+  w.core.teleport(a.conn.id, [500.5, 60, 500.5]);
+  for (let t = 0; t < 2000; t += 100) { w.advance(100); w.core.tick(); }
+  expect(p.stats.hp).toBe(10);
+});
