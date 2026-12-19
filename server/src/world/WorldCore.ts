@@ -1,0 +1,241 @@
+import { Block, BLOCKS } from '../../../shared/src/blocks';
+import { toSub, subKey, SUBS_Y, subInWorld } from '../../../shared/src/coords';
+import { generateSub, spawnPoint } from '../../../shared/src/worldgen';
+import { encodeDelta, type SubDelta } from '../../../shared/src/delta';
+import { C, S, decodeClient, encodeServer, type ClientMsg, type ServerMsg, type Stack } from '../../../shared/src/protocol';
+import { admit, RESERVE_MS, MAX_PLAYERS, type Conn, type SeatState } from './session';
+import { validateBlockReq, type BlockReject } from './blockRules';
+import type { WorldPersist, PlayerRecord } from './persistence';
+
+export type GameMode = 'survival' | 'creative';
+export interface WorldInit { worldId: string; seed: number; ownerKey: string; persist: WorldPersist; now: () => number; mode: GameMode; pvp?: boolean; epoch?: number }
+
+export interface PlayerState {
+  key: string; nickname: string; conn: Conn; slot: number; isOwner: boolean;
+  pos: [number, number, number]; yaw: number; pitch: number; flags: number; lastMoveAt: number;
+  sentCols: Set<string>; badMsgs: number; lastChatAt: number;
+  inventory: (Stack | null)[]; stats: { hp: number; stamina: number };
+}
+
+const DELTA_RADIUS = 8; // sub columns
+const MAX_BAD = 10;
+const EYE = 1.62;
+
+export class WorldCore {
+  readonly seats: SeatState;
+  readonly players = new Map<string, PlayerState>(); // by conn id
+  private deltas = new Map<string, SubDelta>();
+  private baseCache = new Map<string, Uint8Array>();
+  readonly spawn: [number, number, number];
+  readonly epoch: number;
+  mode: GameMode; pvp: boolean;
+  lastRejection: BlockReject | null = null;
+  /** Hooks for later systems (inventory/survival/mobs/chat). */
+  hooks: {
+    onMessage?: (p: PlayerState, m: ClientMsg) => boolean; // return true if handled
+    onBlockBroken?: (p: PlayerState, x: number, y: number, z: number, b: Block) => void;
+    canPlace?: (p: PlayerState, block: number, slot: number) => boolean;
+    onPlaced?: (p: PlayerState, block: number, slot: number) => void;
+    onJoin?: (p: PlayerState) => void;
+    onTick?: () => void;
+  } = {};
+
+  constructor(private init: WorldInit) {
+    this.seats = { online: new Set(), reserved: new Map(), ownerKey: init.ownerKey };
+    this.mode = init.mode; this.pvp = init.pvp ?? false;
+    const sp = init.persist.meta('spawn');
+    this.spawn = sp ? JSON.parse(sp) : spawnPoint(init.seed);
+    if (!sp) init.persist.setMeta('spawn', JSON.stringify(this.spawn));
+    const ep = init.persist.meta('epoch');
+    this.epoch = ep ? Number(ep) : init.epoch ?? init.now();
+    if (!ep) init.persist.setMeta('epoch', String(this.epoch));
+  }
+
+  get now() { return this.init.now(); }
+  get seed() { return this.init.seed; }
+  get onlineCount() { return this.seats.online.size; }
+
+  // ---------- connection lifecycle ----------
+  join(conn: Conn, who: { key: string; nickname: string }): 'ok' | 'WORLD_FULL' {
+    const isOwner = who.key === this.init.ownerKey;
+    // replace an existing connection of the same player
+    for (const [cid, p] of this.players) if (p.key === who.key) { p.conn.close(4000, 'replaced'); this.removePlayer(cid, false); }
+    const r = admit(this.seats, { key: who.key, isOwner }, this.now);
+    if (r !== 'ok') {
+      conn.send(encodeServer({ t: S.Error, code: r }));
+      conn.close(4001, r);
+      return r;
+    }
+    this.seats.reserved.delete(who.key);
+    this.seats.online.add(who.key);
+    const used = new Set([...this.players.values()].map((p) => p.slot));
+    let slot = 1; while (used.has(slot) && slot <= MAX_PLAYERS) slot++;
+    const rec = this.init.persist.loadPlayer(who.key);
+    const p: PlayerState = {
+      key: who.key, nickname: who.nickname, conn, slot, isOwner,
+      pos: rec?.pos ?? [...this.spawn], yaw: 0, pitch: 0, flags: 0, lastMoveAt: this.now,
+      sentCols: new Set(), badMsgs: 0, lastChatAt: 0,
+      inventory: rec?.inventory ?? [], stats: rec?.stats ?? { hp: 10, stamina: 10 },
+    };
+    this.players.set(conn.id, p);
+    this.send(p, { t: S.Welcome, seed: this.init.seed, playerId: slot, spawn: p.pos, epoch: this.epoch, now: this.now, pvp: this.pvp, mode: this.mode === 'creative' ? 1 : 0, isOwner });
+    for (const o of this.players.values()) {
+      if (o === p) continue;
+      this.send(p, { t: S.PlayerInfo, id: o.slot, name: o.nickname, left: false });
+      this.send(o, { t: S.PlayerInfo, id: p.slot, name: p.nickname, left: false });
+    }
+    this.hooks.onJoin?.(p);
+    this.sendNearbyDeltas(p);
+    return 'ok';
+  }
+
+  leave(connId: string) { this.removePlayer(connId, true); }
+
+  private removePlayer(connId: string, reserve: boolean) {
+    const p = this.players.get(connId);
+    if (!p) return;
+    this.players.delete(connId);
+    this.seats.online.delete(p.key);
+    if (reserve) this.seats.reserved.set(p.key, this.now + RESERVE_MS);
+    this.savePlayer(p);
+    for (const o of this.players.values()) this.send(o, { t: S.PlayerInfo, id: p.slot, name: p.nickname, left: true });
+    if (this.players.size === 0) this.init.persist.flush();
+  }
+
+  savePlayer(p: PlayerState) {
+    const rec: PlayerRecord = { key: p.key, name: p.nickname, pos: p.pos, inventory: p.inventory, stats: p.stats, lastSeen: this.now };
+    this.init.persist.savePlayer(rec);
+  }
+
+  kick(connId: string, code: string) {
+    const p = this.players.get(connId); if (!p) return;
+    this.send(p, { t: S.Error, code });
+    p.conn.close(4002, code);
+    this.removePlayer(connId, false);
+  }
+
+  // ---------- messages ----------
+  onMessage(connId: string, data: ArrayBuffer | string) {
+    const p = this.players.get(connId);
+    if (!p) return;
+    const m = typeof data === 'string' ? null : decodeClient(data);
+    if (!m) {
+      if (++p.badMsgs > MAX_BAD) { p.conn.close(1008, 'bad messages'); this.removePlayer(connId, false); }
+      return;
+    }
+    if (this.hooks.onMessage?.(p, m)) return;
+    switch (m.t) {
+      case C.Move: this.onMove(p, m); break;
+      case C.BlockReq: this.onBlockReq(p, m); break;
+      default: break;
+    }
+  }
+
+  private onMove(p: PlayerState, m: Extract<ClientMsg, { t: C.Move }>) {
+    const now = this.now;
+    const dt = Math.min(1, Math.max(0.05, (now - p.lastMoveAt) / 1000));
+    const speed = (this.mode === 'creative' ? 10 : 5.6) * 1.5;
+    const horiz = Math.hypot(m.x - p.pos[0], m.z - p.pos[2]);
+    const up = m.y - p.pos[1];
+    const maxUp = (this.mode === 'creative' ? 10 * 1.5 * dt : 9 * dt) + 1.5;
+    if (horiz > speed * dt + 0.5 || up > maxUp || m.y < -1 || m.y > 200) {
+      this.send(p, { t: S.Correct, x: p.pos[0], y: p.pos[1], z: p.pos[2] });
+      p.lastMoveAt = now;
+      return;
+    }
+    const oldCol = `${p.pos[0] >> 4},${p.pos[2] >> 4}`;
+    p.pos = [m.x, m.y, m.z]; p.yaw = m.yaw; p.pitch = m.pitch; p.flags = m.flags; p.lastMoveAt = now;
+    if (`${m.x >> 4},${m.z >> 4}` !== oldCol) this.sendNearbyDeltas(p);
+  }
+
+  private onBlockReq(p: PlayerState, m: Extract<ClientMsg, { t: C.BlockReq }>) {
+    const eye: [number, number, number] = [p.pos[0], p.pos[1] + EYE, p.pos[2]];
+    const cur = this.inWorldBlock(m.x, m.y, m.z);
+    const v = validateBlockReq(m, eye, cur);
+    if (!v.ok) return this.reject(p, v.reason, m);
+    if (m.op === 0) {
+      this.setBlock(m.x, m.y, m.z, Block.Air);
+      this.hooks.onBlockBroken?.(p, m.x, m.y, m.z, cur);
+    } else {
+      if (this.hooks.canPlace && !this.hooks.canPlace(p, m.block, m.slot)) return this.reject(p, 'NO_ITEM', m);
+      this.setBlock(m.x, m.y, m.z, m.block as Block);
+      this.hooks.onPlaced?.(p, m.block, m.slot);
+    }
+    this.lastRejection = null;
+  }
+
+  private reject(p: PlayerState, reason: BlockReject, m: { x: number; y: number; z: number }) {
+    this.lastRejection = reason;
+    // tell the client the real block so its prediction is undone
+    if (reason !== 'OUT_OF_WORLD') this.send(p, { t: S.BlockSet, x: m.x, y: m.y, z: m.z, block: this.inWorldBlock(m.x, m.y, m.z) });
+  }
+
+  // ---------- world data ----------
+  private base(cx: number, cy: number, cz: number): Uint8Array {
+    const k = subKey(cx, cy, cz);
+    let b = this.baseCache.get(k);
+    if (!b) {
+      b = generateSub(this.init.seed, cx, cy, cz);
+      if (this.baseCache.size > 256) this.baseCache.delete(this.baseCache.keys().next().value!);
+      this.baseCache.set(k, b);
+    }
+    return b;
+  }
+  delta(cx: number, cy: number, cz: number): SubDelta {
+    const k = subKey(cx, cy, cz);
+    let d = this.deltas.get(k);
+    if (!d) { d = this.init.persist.loadSub(cx, cy, cz); this.deltas.set(k, d); }
+    return d;
+  }
+  private inWorldBlock(x: number, y: number, z: number): Block {
+    const { cx, cy, cz, i } = toSub(x, y, z);
+    if (!subInWorld(cx, cy, cz) || x < 0 || y < 0 || z < 0) return Block.Air;
+    const d = this.delta(cx, cy, cz);
+    return (d.has(i) ? d.get(i)! : this.base(cx, cy, cz)[i]) as Block;
+  }
+  blockAt(x: number, y: number, z: number): Block { return this.inWorldBlock(x, y, z); }
+
+  setBlock(x: number, y: number, z: number, b: Block) {
+    const { cx, cy, cz, i } = toSub(x, y, z);
+    const d = this.delta(cx, cy, cz);
+    if (this.base(cx, cy, cz)[i] === b) d.delete(i); else d.set(i, b);
+    this.init.persist.queue(cx, cy, cz, new Map([[i, b]]));
+    this.broadcast({ t: S.BlockSet, x, y, z, block: b });
+  }
+
+  isSolid(x: number, y: number, z: number) { return BLOCKS[this.inWorldBlock(x, y, z)]?.solid ?? false; }
+
+  private sendNearbyDeltas(p: PlayerState) {
+    const pcx = Math.floor(p.pos[0] / 16), pcz = Math.floor(p.pos[2] / 16);
+    for (let cz = pcz - DELTA_RADIUS; cz <= pcz + DELTA_RADIUS; cz++) for (let cx = pcx - DELTA_RADIUS; cx <= pcx + DELTA_RADIUS; cx++) {
+      const col = `${cx},${cz}`;
+      if (p.sentCols.has(col) || !subInWorld(cx, 0, cz)) continue;
+      p.sentCols.add(col);
+      for (let cy = 0; cy < SUBS_Y; cy++) {
+        const d = this.delta(cx, cy, cz);
+        if (d.size) this.send(p, { t: S.SubDelta, cx, cy, cz, data: encodeDelta(d) });
+      }
+    }
+  }
+
+  // ---------- periodic ----------
+  tick() {
+    for (const p of this.players.values()) this.sendNearbyDeltas(p);
+    const list = [...this.players.values()].map((p) => ({ id: p.slot, x: p.pos[0], y: p.pos[1], z: p.pos[2], yaw: p.yaw }));
+    if (list.length > 1) this.broadcast({ t: S.Players, list });
+    this.hooks.onTick?.();
+  }
+
+  // ---------- helpers ----------
+  send(p: PlayerState, m: ServerMsg) { try { p.conn.send(encodeServer(m)); } catch { /* socket gone */ } }
+  broadcast(m: ServerMsg, except?: PlayerState) {
+    const buf = encodeServer(m);
+    for (const p of this.players.values()) if (p !== except) { try { p.conn.send(buf); } catch { /* ignore */ } }
+  }
+  teleport(connId: string, pos: [number, number, number]) {
+    const p = this.players.get(connId); if (!p) return;
+    p.pos = [...pos]; this.sendNearbyDeltas(p);
+  }
+  positionOf(connId: string) { return this.players.get(connId)?.pos; }
+  slotOf(connId: string) { return this.players.get(connId)?.slot; }
+}
