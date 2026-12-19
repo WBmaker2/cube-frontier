@@ -18,6 +18,7 @@ export interface PlayerState {
 }
 
 const DELTA_RADIUS = 8; // sub columns
+export const FLUSH_MS = 30_000;
 const MAX_BAD = 10;
 const EYE = 1.62;
 
@@ -30,6 +31,7 @@ export class WorldCore {
   readonly epoch: number;
   mode: GameMode; pvp: boolean;
   lastRejection: BlockReject | null = null;
+  private lastFlush = 0;
   /** Hooks for later systems (inventory/survival/mobs/chat). */
   hooks: {
     onMessage?: (p: PlayerState, m: ClientMsg) => boolean; // return true if handled
@@ -49,7 +51,11 @@ export class WorldCore {
     const ep = init.persist.meta('epoch');
     this.epoch = ep ? Number(ep) : init.epoch ?? init.now();
     if (!ep) init.persist.setMeta('epoch', String(this.epoch));
+    this.lastFlush = init.now();
   }
+
+  /** True while someone is connected: the DO keeps its tick interval only then. */
+  get wantsTimer() { return this.players.size > 0; }
 
   get now() { return this.init.now(); }
   get seed() { return this.init.seed; }
@@ -220,6 +226,7 @@ export class WorldCore {
 
   // ---------- periodic ----------
   tick() {
+    if (this.now - this.lastFlush >= FLUSH_MS) { this.lastFlush = this.now; this.init.persist.flush(); }
     for (const p of this.players.values()) this.sendNearbyDeltas(p);
     const list = [...this.players.values()].map((p) => ({ id: p.slot, x: p.pos[0], y: p.pos[1], z: p.pos[2], yaw: p.yaw }));
     if (list.length > 1) this.broadcast({ t: S.Players, list });

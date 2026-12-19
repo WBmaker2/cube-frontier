@@ -14,3 +14,57 @@ export interface WorldPersist {
   setMeta(key: string, value: string): void;
   allSubKeys(): string[];
 }
+
+import { encodeDelta, decodeDelta, mergeDelta } from '../../../shared/src/delta';
+
+type Sql = { exec(q: string, ...b: unknown[]): { toArray(): Record<string, unknown>[] } };
+const toBuf = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength);
+
+/** Durable Object SQLite persistence (design §7.1). Writes are batched: queue() in memory, flush() as one row per sub-chunk. */
+export class SqlPersist implements WorldPersist {
+  private queued = new Map<string, SubDelta>();
+  constructor(private sql: Sql) {}
+  migrate() {
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS chunk_delta (cx INTEGER, cy INTEGER, cz INTEGER, data BLOB, updated_at INTEGER, PRIMARY KEY (cx, cy, cz));
+      CREATE TABLE IF NOT EXISTS player (id TEXT PRIMARY KEY, name TEXT, pos TEXT, inventory TEXT, stats TEXT, last_seen INTEGER);
+      CREATE TABLE IF NOT EXISTS world_meta (key TEXT PRIMARY KEY, value TEXT);`);
+  }
+  private stored(cx: number, cy: number, cz: number): SubDelta {
+    const rows = this.sql.exec('SELECT data FROM chunk_delta WHERE cx = ? AND cy = ? AND cz = ?', cx, cy, cz).toArray();
+    if (!rows.length) return new Map();
+    return decodeDelta(new Uint8Array(rows[0].data as ArrayBuffer)) ?? new Map();
+  }
+  loadSub(cx: number, cy: number, cz: number): SubDelta {
+    const q = this.queued.get(`${cx},${cy},${cz}`);
+    const s = this.stored(cx, cy, cz);
+    return q ? mergeDelta(s, q) : s;
+  }
+  queue(cx: number, cy: number, cz: number, d: SubDelta) {
+    const k = `${cx},${cy},${cz}`;
+    this.queued.set(k, mergeDelta(this.queued.get(k) ?? new Map(), d));
+  }
+  flush(): number {
+    let n = 0;
+    for (const [k, d] of this.queued) {
+      const [cx, cy, cz] = k.split(',').map(Number);
+      const merged = mergeDelta(this.stored(cx, cy, cz), d);
+      this.sql.exec('INSERT OR REPLACE INTO chunk_delta (cx, cy, cz, data, updated_at) VALUES (?, ?, ?, ?, ?)', cx, cy, cz, toBuf(encodeDelta(merged)), Date.now());
+      n++;
+    }
+    this.queued.clear();
+    return n;
+  }
+  savePlayer(p: PlayerRecord) {
+    this.sql.exec('INSERT OR REPLACE INTO player (id, name, pos, inventory, stats, last_seen) VALUES (?, ?, ?, ?, ?, ?)',
+      p.key, p.name, JSON.stringify(p.pos), JSON.stringify(p.inventory), JSON.stringify(p.stats), p.lastSeen);
+  }
+  loadPlayer(key: string): PlayerRecord | null {
+    const r = this.sql.exec('SELECT * FROM player WHERE id = ?', key).toArray()[0];
+    if (!r) return null;
+    return { key, name: String(r.name), pos: JSON.parse(String(r.pos)), inventory: JSON.parse(String(r.inventory)), stats: JSON.parse(String(r.stats)), lastSeen: Number(r.last_seen) };
+  }
+  meta(key: string) { const r = this.sql.exec('SELECT value FROM world_meta WHERE key = ?', key).toArray()[0]; return r ? String(r.value) : null; }
+  setMeta(key: string, value: string) { this.sql.exec('INSERT OR REPLACE INTO world_meta (key, value) VALUES (?, ?)', key, value); }
+  allSubKeys() { return this.sql.exec('SELECT cx, cy, cz FROM chunk_delta').toArray().map((r) => `${r.cx},${r.cy},${r.cz}`); }
+  allPlayers(): PlayerRecord[] { return this.sql.exec('SELECT id FROM player').toArray().map((r) => this.loadPlayer(String(r.id))!); }
+}

@@ -1,0 +1,115 @@
+import { DurableObject } from 'cloudflare:workers';
+import type { Env } from '../env';
+import { WorldCore, type GameMode } from './WorldCore';
+import { SqlPersist } from './persistence';
+import type { Conn } from './session';
+import { installGameplay } from './gameplay';
+
+const TICK_MS = 100;
+
+/** One Durable Object per world (design §5.5). Thin wrapper around WorldCore. */
+export class WorldDO extends DurableObject<Env> {
+  private persist: SqlPersist;
+  private core: WorldCore | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private conns = new Map<WebSocket, string>();
+  private nextId = 0;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.persist = new SqlPersist(ctx.storage.sql as any);
+    this.persist.migrate();
+    // Sockets surviving an eviction have no in-memory session: ask clients to reconnect.
+    for (const ws of ctx.getWebSockets()) { try { ws.close(1012, 'restart'); } catch { /* ignore */ } }
+  }
+
+  private getCore(): WorldCore | null {
+    if (this.core) return this.core;
+    const seed = this.persist.meta('seed');
+    if (!seed) return null;
+    this.core = new WorldCore({
+      worldId: this.persist.meta('id') ?? '', seed: Number(seed), ownerKey: this.persist.meta('owner') ?? '',
+      persist: this.persist, now: () => Date.now(), mode: (this.persist.meta('mode') as GameMode) ?? 'survival', pvp: this.persist.meta('pvp') === '1',
+    });
+    installGameplay(this.core, { env: this.env, persist: this.persist, worldId: this.persist.meta('id') ?? '' });
+    return this.core;
+  }
+
+  async fetch(req: Request): Promise<Response> {
+    const url = new URL(req.url);
+    if (url.pathname === '/init' && req.method === 'POST') {
+      const b = (await req.json()) as { id: string; seed: number; owner: string; name: string; mode: GameMode };
+      if (this.persist.meta('seed')) return Response.json({ ok: true, existed: true });
+      this.persist.setMeta('id', b.id); this.persist.setMeta('seed', String(b.seed)); this.persist.setMeta('owner', b.owner);
+      this.persist.setMeta('name', b.name); this.persist.setMeta('mode', b.mode); this.persist.setMeta('pvp', '0');
+      this.persist.setMeta('createdAt', String(Date.now())); this.persist.setMeta('lastActiveAt', String(Date.now()));
+      return Response.json({ ok: true });
+    }
+    if (url.pathname === '/ws') return this.upgrade(req);
+    if (url.pathname === '/status') {
+      const core = this.getCore();
+      return Response.json({ online: core?.onlineCount ?? 0, name: this.persist.meta('name'), lastActiveAt: Number(this.persist.meta('lastActiveAt') ?? 0), subs: this.persist.allSubKeys().length });
+    }
+    if (url.pathname === '/control' && req.method === 'POST') return this.control((await req.json()) as { action: string; arg?: string });
+    if (url.pathname === '/backup') {
+      this.core && this.persist.flush();
+      const meta: Record<string, string | null> = {};
+      for (const k of ['id', 'name', 'seed', 'owner', 'mode', 'pvp', 'createdAt', 'lastActiveAt', 'spawn', 'epoch']) meta[k] = this.persist.meta(k);
+      const deltas = this.persist.allSubKeys().map((k) => { const [cx, cy, cz] = k.split(',').map(Number); return { k, d: [...this.persist.loadSub(cx, cy, cz)] }; });
+      return Response.json({ meta, deltas, players: this.persist.allPlayers() });
+    }
+    return new Response('not found', { status: 404 });
+  }
+
+  private async control(b: { action: string; arg?: string }): Promise<Response> {
+    const core = this.getCore();
+    switch (b.action) {
+      case 'kickAll': if (core) for (const id of [...core.players.keys()]) core.kick(id, b.arg ?? 'LOCKED'); break;
+      case 'kickPlayer': if (core) for (const [id, p] of core.players) if (p.key === b.arg) core.kick(id, 'KICKED'); break;
+      case 'wipe': if (core) for (const id of [...core.players.keys()]) core.kick(id, 'ARCHIVED'); await this.ctx.storage.deleteAll(); this.core = null; break;
+      case 'chatOff': this.persist.setMeta('chatOff', b.arg === '1' ? '1' : '0'); break;
+    }
+    return Response.json({ ok: true });
+  }
+
+  private upgrade(req: Request): Response {
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+    const core = this.getCore();
+    if (!core) return new Response('no such world', { status: 404 });
+    const key = req.headers.get('X-Player-Key'), nickname = req.headers.get('X-Nickname');
+    if (!key || !nickname) return new Response('unauthenticated', { status: 401 });
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+    const id = `c${++this.nextId}`;
+    this.conns.set(server, id);
+    const conn: Conn = { id, send: (b) => server.send(b), close: (c, r) => { try { server.close(c, r); } catch { /* ignore */ } } };
+    const r = core.join(conn, { key, nickname: decodeURIComponent(nickname) });
+    if (r === 'ok') {
+      this.persist.setMeta('lastActiveAt', String(Date.now()));
+      this.ensureTimer();
+    }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  private ensureTimer() {
+    if (this.timer || !this.core) return;
+    this.timer = setInterval(() => {
+      const core = this.core!;
+      core.tick();
+      if (!core.wantsTimer) { clearInterval(this.timer!); this.timer = null; }
+    }, TICK_MS);
+  }
+
+  async webSocketMessage(ws: WebSocket, msg: ArrayBuffer | string) {
+    const id = this.conns.get(ws);
+    if (id && this.core) this.core.onMessage(id, msg);
+  }
+  async webSocketClose(ws: WebSocket) { this.drop(ws); }
+  async webSocketError(ws: WebSocket) { this.drop(ws); }
+  private drop(ws: WebSocket) {
+    const id = this.conns.get(ws);
+    this.conns.delete(ws);
+    if (id && this.core) { this.core.leave(id); this.persist.setMeta('lastActiveAt', String(Date.now())); }
+  }
+}
