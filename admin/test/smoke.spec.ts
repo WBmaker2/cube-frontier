@@ -2,7 +2,7 @@
 // and ALLOWED_ORIGIN=http://localhost:4173, plus `vite preview` of the client build on :4173.
 // Run: npx tsx admin/test/smoke.spec.ts <password> [chrome path]
 import { chromium } from 'playwright-core';
-import { request } from 'node:http';
+import { decodeServer, S } from '../../shared/src/protocol';
 
 const API = 'http://127.0.0.1:8787', PAGE = 'http://localhost:4173/admin.html', ORIGIN = 'http://localhost:4173';
 const password = process.argv[2] ?? '';
@@ -47,8 +47,11 @@ check(true, 'world locked from the worlds page');
 await new Promise((r) => setTimeout(r, 1000));
 check(ws.readyState >= 2, 'player inside the locked world was disconnected (server sent close)');
 const refusal = await new Promise<string>((res) => {
-  const rq = request(`${API}/ws/${w.worldId}?token=${b.token}`, { headers: { Upgrade: 'websocket', Connection: 'Upgrade', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==', Origin: ORIGIN } }, (r) => { let d = ''; r.on('data', (c) => (d += c)); r.on('end', () => res(d)); });
-  rq.on('upgrade', () => res('UPGRADED')); rq.on('error', (e) => res('ERR ' + e.message)); rq.end();
+  // Refusals arrive as S.Error over an accepted socket (browsers cannot read a failed upgrade's body).
+  const rs = new WebSocket(`${API.replace('http', 'ws')}/ws/${w.worldId}?token=${b.token}`, { headers: { Origin: ORIGIN } } as any);
+  rs.binaryType = 'arraybuffer';
+  rs.onmessage = (e) => { const m = decodeServer(e.data as ArrayBuffer); if (m && m.t === S.Error) res(m.code); };
+  rs.onclose = () => res('CLOSED'); rs.onerror = () => res('ERR');
 });
 check(refusal === 'LOCKED', `new join to the locked world is refused (${refusal})`);
 

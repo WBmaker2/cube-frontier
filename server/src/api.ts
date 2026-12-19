@@ -1,7 +1,27 @@
 import type { Env } from './env';
 import { json, originAllowed } from './http';
 
+import { S, encodeServer } from '../../shared/src/protocol';
+
 const MAX_BODY = 4096;
+
+type RefuseSocket = { accept(): void; send(b: ArrayBuffer): void; close(code: number, reason: string): void };
+/**
+ * Browsers cannot read the body of a failed WebSocket upgrade, so a join refusal is sent as
+ * S.Error over an accepted socket; the client then shows the message and stops reconnecting.
+ */
+export const wsDeps = {
+  refuseWith(server: RefuseSocket, code: string, respond: () => Response): Response {
+    server.accept();
+    server.send(encodeServer({ t: S.Error, code }));
+    server.close(4003, 'refused');
+    return respond();
+  },
+  refuse(code: string): Response {
+    const [client, server] = Object.values(new WebSocketPair());
+    return wsDeps.refuseWith(server as unknown as RefuseSocket, code, () => new Response(null, { status: 101, webSocket: client }));
+  },
+};
 export type LobbyApi = {
   createPlayer(nickname: string): Promise<unknown>;
   recover(words: string[], ip: string): Promise<unknown>;
@@ -37,11 +57,11 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       if (!originAllowed(req, env)) return new Response('forbidden', { status: 403 });
       const worldId = p.slice(4);
-      if (!/^[a-f0-9]{16}$/.test(worldId)) return new Response('BAD_INVITE', { status: 403 });
+      if (!/^[a-f0-9]{16}$/.test(worldId)) return wsDeps.refuse('BAD_INVITE');
       const gate = await lobby.usageGate();
-      if (gate === 'block') return new Response('QUOTA', { status: 403 });
+      if (gate === 'block') return wsDeps.refuse('QUOTA');
       const a = await lobby.authorizeWs(url.searchParams.get('token') ?? '', worldId);
-      if (!a.ok) return new Response(a.code, { status: 403 });
+      if (!a.ok) return wsDeps.refuse(a.code);
       const h = new Headers(req.headers);
       h.set('X-Player-Key', a.playerId); h.set('X-Nickname', encodeURIComponent(a.nickname)); h.set('X-Muted-Until', String(a.mutedUntil ?? 0));
       const stub = env.WORLD.get(env.WORLD.idFromName(worldId));

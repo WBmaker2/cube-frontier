@@ -2,6 +2,8 @@ import { handleRequest, addRoute } from '../src/index';
 import { apiRoute } from '../src/api';
 import { LobbyCore } from '../src/lobby/LobbyCore';
 import { sqlShim } from './sqlShim';
+import { refusals } from './wsRefusal';
+import { S } from '../../shared/src/protocol';
 
 addRoute(apiRoute);
 const ORIGIN = 'https://me.github.io';
@@ -62,10 +64,21 @@ test('websocket for a non-member is refused before reaching the world', async ()
   const o = await (await handleRequest(post('/api/players', { nickname: '주인' }), e)).json() as any;
   const w = await (await handleRequest(post('/api/worlds', { name: 'x', mode: 'survival' }, o.token), e)).json() as any;
   const g = await (await handleRequest(post('/api/players', { nickname: '손님' }), e)).json() as any;
+  refusals.length = 0;
   const r = await handleRequest(get(`/ws/${w.worldId}?token=${g.token}`, undefined, { Upgrade: 'websocket' }), e);
-  expect(r.status).toBe(403);
-  expect(await r.text()).toBe('BAD_INVITE');
+  expect(await r.text()).toBe('refused-socket');
+  expect(refusals[0].sent).toEqual([{ t: S.Error, code: 'BAD_INVITE' }]);
+  expect(refusals[0].closed?.code).toBe(4003);
   expect(worldCalls.filter((c) => c.url.endsWith('/ws')).length).toBe(0);
+});
+
+test('websocket refused for quota tells the player QUOTA over the socket', async () => {
+  const { e } = env();
+  const base = e.LOBBY.get();
+  e.LOBBY.get = () => ({ ...base, usageGate: async () => 'block' });
+  refusals.length = 0;
+  await handleRequest(get('/ws/0123456789abcdef?token=x', undefined, { Upgrade: 'websocket' }), e);
+  expect(refusals[0].sent).toEqual([{ t: S.Error, code: 'QUOTA' }]);
 });
 
 test('API without a token is 401', async () => {
