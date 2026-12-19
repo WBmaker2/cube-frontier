@@ -65,10 +65,17 @@ export class LobbyDO extends DurableObject<Env> {
     if (recent.length >= REPORT_LIMIT) return { error: 'RATE_LIMIT' };
     recent.push(now); this.reportTries.set(p.id, recent);
     const id = this.reports.create({ worldId, reporter: p.id, target: String(ctx.targetKey ?? ''), reason, lines: Array.isArray(ctx.lines) ? ctx.lines : [] });
+    // Attached lines can be days old already: wake up when the oldest one must go.
+    const due = this.reports.nextExpiry(), cur = await this.ctx.storage.getAlarm();
+    if (due != null && (cur == null || due + 1000 < cur)) await this.ctx.storage.setAlarm(due + 1000);
     return { id };
   }
-  /** Daily: delete report chat lines older than 7 days (design §7.2). */
-  async alarm() { this.reports.purge(); this.recoverTries.purge(); this.adminSvc.archiveStale(); await this.ctx.storage.setAlarm(Date.now() + DAY_MS); }
+  /** Daily, and when a report line turns 7 days old: purge report lines, expired tries and old audit IPs; archive idle worlds. */
+  async alarm() {
+    this.reports.purge(); this.recoverTries.purge(); this.adminSvc.purgeOldIps(); this.adminSvc.archiveStale();
+    const next = Math.min(Date.now() + DAY_MS, (this.reports.nextExpiry() ?? Infinity) + 1000);
+    await this.ctx.storage.setAlarm(Math.max(next, Date.now() + 60_000));
+  }
   admin(method: string, path: string, query: string, body: unknown, token: string, ip: string) { return this.adminSvc.handle(method, path, new URLSearchParams(query), body, token, ip); }
   playerInfo(id: string) { return this.core.player(id); }
   bannedWords() { return this.core.bannedWords(); }

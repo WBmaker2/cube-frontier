@@ -142,3 +142,16 @@ test('settings show default usage limits, and saving them back unchanged works',
   expect(st).toMatchObject({ dailyFree: 100_000, monthlyPaid: 1_000_000, warnPct: 80, blockPct: 90, maxPerPlayer: 3, maxWorlds: 100, plan: 'free' });
   expect((await s.req('PUT', '/admin/settings', st, t)).status).toBe(200);
 });
+
+test('audit IP addresses are blanked after 30 days; the action stays', async () => {
+  const s = await setup();
+  const t = await s.login();
+  await s.req('POST', `/admin/worlds/${s.world.worldId}/lock`, {}, t);
+  s.advance(31 * DAY);
+  s.svc.purgeOldIps();
+  const rows = ((await (await s.req('GET', '/admin/audit', undefined, await s.login())).json()) as any).entries as any[];
+  const old = rows.filter((r) => r.at < Date.parse('2026-12-20T00:00:00Z'));
+  expect(old.map((r) => r.action)).toContain('world.lock');
+  expect(old.every((r) => r.ip === '')).toBe(true);
+  expect(rows.find((r) => r.at >= Date.parse('2026-12-20T00:00:00Z'))?.ip).toBe('9.9.9.9'); // today's login keeps its IP
+});

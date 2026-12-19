@@ -25,11 +25,21 @@ export class Reports {
     return rows.toArray().map((r) => this.row(r));
   }
   setStatus(id: number, status: ReportStatus) { this.sql.exec('UPDATE reports SET status = ? WHERE id = ?', status, id); }
-  /** Empties attached lines of reports older than 7 days. Returns how many were purged. */
+  /** Deletes each attached line 7 days after it was said (design §7.2). Returns how many reports changed. */
   purge(): number {
     const cut = this.now() - REPORT_LINES_KEEP_MS;
-    const n = this.sql.exec("SELECT COUNT(*) AS n FROM reports WHERE created_at < ? AND lines != '[]'", cut).toArray()[0].n;
-    this.sql.exec("UPDATE reports SET lines = '[]' WHERE created_at < ?", cut);
-    return Number(n);
+    let n = 0;
+    for (const r of this.sql.exec("SELECT id, lines FROM reports WHERE lines != '[]'").toArray()) {
+      const lines = JSON.parse(String(r.lines || '[]')) as ReportLine[];
+      const kept = lines.filter((l) => l.at > cut);
+      if (kept.length !== lines.length) { this.sql.exec('UPDATE reports SET lines = ? WHERE id = ?', JSON.stringify(kept), r.id); n++; }
+    }
+    return n;
+  }
+  /** When the oldest attached line turns 7 days old, or null when there are none. */
+  nextExpiry(): number | null {
+    let min = Infinity;
+    for (const r of this.sql.exec("SELECT lines FROM reports WHERE lines != '[]'").toArray()) for (const l of JSON.parse(String(r.lines)) as ReportLine[]) min = Math.min(min, l.at);
+    return min === Infinity ? null : min + REPORT_LINES_KEEP_MS;
   }
 }

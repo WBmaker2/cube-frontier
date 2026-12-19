@@ -9,6 +9,7 @@ import type { AdminAuth } from './auth';
 export const CANDIDATE_DAYS = 60;
 export const ARCHIVE_DAYS = 90;
 const DAY = 24 * 3600_000;
+export const IP_KEEP_DAYS = 30;
 const MAX_ADMIN_BODY = 32 * 1024;
 type Sql = { exec(q: string, ...b: unknown[]): { toArray(): Record<string, unknown>[] } };
 type Out = { status: number; body: unknown };
@@ -33,6 +34,9 @@ export class AdminService {
   constructor(private d: AdminDeps) { this.sql = d.lobby.sql as Sql; }
   migrate() { this.sql.exec('CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, action TEXT, target TEXT, ip TEXT)'); }
   audit(action: string, target: string, ip: string) { this.sql.exec('INSERT INTO audit (at, action, target, ip) VALUES (?, ?, ?, ?)', this.d.now(), action, target.slice(0, 120), ip.slice(0, 64)); }
+
+  /** Audit rows keep their action but lose the IP address after 30 days (minimal personal data). */
+  purgeOldIps() { this.sql.exec("UPDATE audit SET ip = '' WHERE at < ? AND ip != ''", this.d.now() - IP_KEEP_DAYS * DAY); }
 
   private days(key: 'candidateDays' | 'archiveDays', d: number) { const v = Number(this.d.lobby.setting(key)); return v > 0 ? v : d; }
 

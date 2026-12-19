@@ -41,3 +41,15 @@ test('a banned player is refused in every world; a world ban only blocks that wo
   const again = (await l.core.auth(k.token))!;
   expect(l.core.authorizeJoin(again, w2.worldId)).toEqual({ ok: false, code: 'BANNED' });
 });
+
+test('each attached line is deleted exactly 7 days after it was said', () => {
+  const l = lobby();
+  const r = new Reports(l.core.sql as any, () => l.now); r.migrate();
+  const t0 = l.now;
+  const id = r.create({ worldId: 'w', reporter: 'p1', target: 'p2', reason: '', lines: [{ at: t0 - 3 * 24 * 3600_000, from: 'x', text: 'old' }, { at: t0, from: 'x', text: 'new' }] });
+  l.advance(4 * 24 * 3600_000 + 60_000); // the old line is now 7 days + 1 minute old
+  expect(r.nextExpiry()).toBe(t0 - 3 * 24 * 3600_000 + REPORT_LINES_KEEP_MS); // the lobby alarm wakes then
+  r.purge();
+  expect(r.get(id)!.lines.map((x) => x.text)).toEqual(['new']);
+  expect(r.nextExpiry()).toBe(t0 + REPORT_LINES_KEEP_MS);
+});
