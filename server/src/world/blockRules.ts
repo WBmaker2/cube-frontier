@@ -2,7 +2,7 @@ import { Block, BLOCKS } from '../../../shared/src/blocks';
 import { inWorld } from '../../../shared/src/coords';
 
 export const REACH = 6;
-export type BlockReject = 'OUT_OF_WORLD' | 'TOO_FAR' | 'NO_ITEM' | 'PROTECTED' | 'OCCUPIED' | 'BAD_BLOCK';
+export type BlockReject = 'OUT_OF_WORLD' | 'TOO_FAR' | 'NO_ITEM' | 'PROTECTED' | 'OCCUPIED' | 'BAD_BLOCK' | 'TOO_FAST';
 
 export function validateBlockReq(
   req: { op: 0 | 1; x: number; y: number; z: number; block: number },

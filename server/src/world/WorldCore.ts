@@ -40,7 +40,8 @@ export class WorldCore {
   /** Hooks for later systems (inventory/survival/mobs/chat). */
   hooks: {
     onMessage?: (p: PlayerState, m: ClientMsg) => boolean; // return true if handled
-    onBlockBroken?: (p: PlayerState, x: number, y: number, z: number, b: Block) => void;
+    onBlockBroken?: (p: PlayerState, x: number, y: number, z: number, b: Block, slot: number) => void;
+    canBreak?: (p: PlayerState, b: Block, slot: number) => boolean;
     canPlace?: (p: PlayerState, block: number, slot: number) => boolean;
     onPlaced?: (p: PlayerState, block: number, slot: number) => void;
     onJoin?: (p: PlayerState) => void;
@@ -56,6 +57,7 @@ export class WorldCore {
     this.hooks = {
       onMessage: both('onMessage') ? (p, m) => prev.onMessage!(p, m) || h.onMessage!(p, m) : prev.onMessage ?? h.onMessage,
       canPlace: both('canPlace') ? (p, b, s) => prev.canPlace!(p, b, s) && h.canPlace!(p, b, s) : prev.canPlace ?? h.canPlace,
+      canBreak: both('canBreak') ? (p, b, s) => prev.canBreak!(p, b, s) && h.canBreak!(p, b, s) : prev.canBreak ?? h.canBreak,
       onBlockBroken: both('onBlockBroken') ? (...a) => { prev.onBlockBroken!(...a); h.onBlockBroken!(...a); } : prev.onBlockBroken ?? h.onBlockBroken,
       onPlaced: both('onPlaced') ? (...a) => { prev.onPlaced!(...a); h.onPlaced!(...a); } : prev.onPlaced ?? h.onPlaced,
       onJoin: both('onJoin') ? (p) => { prev.onJoin!(p); h.onJoin!(p); } : prev.onJoin ?? h.onJoin,
@@ -227,8 +229,9 @@ export class WorldCore {
     const v = validateBlockReq(m, eye, cur);
     if (!v.ok) return this.reject(p, v.reason, m);
     if (m.op === 0) {
+      if (this.hooks.canBreak && !this.hooks.canBreak(p, cur, m.slot)) return this.reject(p, 'TOO_FAST', m);
       this.setBlock(m.x, m.y, m.z, Block.Air);
-      this.hooks.onBlockBroken?.(p, m.x, m.y, m.z, cur);
+      this.hooks.onBlockBroken?.(p, m.x, m.y, m.z, cur, m.slot);
     } else {
       if (this.hooks.canPlace && !this.hooks.canPlace(p, m.block, m.slot)) return this.reject(p, 'NO_ITEM', m);
       this.setBlock(m.x, m.y, m.z, m.block as Block);

@@ -1,7 +1,7 @@
 import { Block } from '../../../shared/src/blocks';
 import { C, S, type Stack } from '../../../shared/src/protocol';
 import { ITEMS, attackDamage } from '../../../shared/src/items';
-import { addItem, takeFromSlot } from '../../../shared/src/inventory';
+import { addItem, takeFromSlot, wearTool } from '../../../shared/src/inventory';
 import { fallDamage, staminaCost, MAX_HP, MAX_STAMINA, MOVE_SPRINT } from '../../../shared/src/survival';
 import { inWorld } from '../../../shared/src/coords';
 import type { WorldCore, PlayerState } from './WorldCore';
@@ -89,6 +89,7 @@ export function installSurvival(core: WorldCore) {
         p.lastHitAt = core.now;
         const held = m.slot < 8 ? p.inventory[m.slot]?.item ?? null : null;
         core.damage(target, attackDamage(held), 'pvp');
+        if (m.slot < 8 && wearTool({ slots: p.inventory }, m.slot)) sendInv(core, p);
         return true;
       }
       return false;

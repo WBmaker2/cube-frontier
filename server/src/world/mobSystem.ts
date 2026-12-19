@@ -1,7 +1,7 @@
 import { Block, BLOCKS } from '../../../shared/src/blocks';
 import { C, S, type MobPose } from '../../../shared/src/protocol';
 import { attackDamage } from '../../../shared/src/items';
-import { addItem } from '../../../shared/src/inventory';
+import { addItem, wearTool } from '../../../shared/src/inventory';
 import { timeOfDay } from '../../../shared/src/survival';
 import { MobSystem, ACTIVE_RADIUS, type BlockQuery, type PlayerPos } from './mobs';
 import { sendInv } from './inventorySystem';
@@ -60,6 +60,7 @@ export function installMobs(core: WorldCore): MobSystem {
       p.lastHitAt = core.now;
       const held = m.slot < 8 ? p.inventory[m.slot]?.item ?? null : null;
       const drops = mobs.hurt(m.target, attackDamage(held), p.slot);
+      if (core.mode !== 'creative' && m.slot < 8 && wearTool({ slots: p.inventory }, m.slot) && !drops) sendInv(core, p);
       if (drops) { for (const d of drops) addItem({ slots: p.inventory }, d.item, d.count); sendInv(core, p); }
       return true;
     },

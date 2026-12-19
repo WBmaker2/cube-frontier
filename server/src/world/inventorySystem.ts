@@ -1,17 +1,22 @@
 import { C, S } from '../../../shared/src/protocol';
-import { ITEMS } from '../../../shared/src/items';
-import { addItem, blockDrop, moveSlot, normalizeSlots, takeFromSlot, type Inventory } from '../../../shared/src/inventory';
+import { ITEMS, mineTimeMs } from '../../../shared/src/items';
+import { addItem, wearTool, blockDrop, moveSlot, normalizeSlots, takeFromSlot, type Inventory } from '../../../shared/src/inventory';
 import { craft, stationsNear } from '../../../shared/src/recipes';
 import type { WorldCore, PlayerState } from './WorldCore';
 
 import { Block } from '../../../shared/src/blocks';
 const CREATIVE_HOTBAR = [Block.MossDirt, Block.Greystone, Block.SilverBirchPlank, Block.RedMaplePlank, Block.Glass, Block.Wool, Block.LanternShroom, Block.Cobble];
+const MINE_MARGIN = 0.8;
 const inv = (p: PlayerState): Inventory => ({ slots: p.inventory });
 export function sendInv(core: WorldCore, p: PlayerState) { core.send(p, { t: S.Inv, slots: p.inventory }); }
 
 /** Server-authoritative inventory: crafting, slot moves, drops, and item use when placing (survival only). */
 export function installInventory(core: WorldCore) {
+  const lastBreak = new WeakMap<PlayerState, number>();
+  const held = (p: PlayerState, slot: number) => (slot < 8 ? p.inventory[slot]?.item ?? null : null);
   core.addHooks({
+    /** A modified client cannot mine faster than the mining time (20 % margin for lag). */
+    canBreak: (p, b, slot) => core.mode === 'creative' || core.now - (lastBreak.get(p) ?? -Infinity) >= mineTimeMs(b, held(p, slot)) * MINE_MARGIN,
     onJoin: (p) => {
       p.inventory = normalizeSlots(p.inventory);
       if (core.mode === 'creative' && p.inventory.every((s) => !s)) CREATIVE_HOTBAR.forEach((b, i) => { p.inventory[i] = { item: b, count: 64 }; });
@@ -28,8 +33,10 @@ export function installInventory(core: WorldCore) {
       if (m.t === C.InvMove) { moveSlot(inv(p), m.from, m.to); sendInv(core, p); return true; }
       return false;
     },
-    onBlockBroken: (p, _x, _y, _z, b) => {
+    onBlockBroken: (p, _x, _y, _z, b, slot) => {
       if (core.mode === 'creative') return;
+      lastBreak.set(p, core.now);
+      if (slot < 8) wearTool(inv(p), slot);
       const d = blockDrop(b);
       if (d) addItem(inv(p), d.item, d.count);
       sendInv(core, p);

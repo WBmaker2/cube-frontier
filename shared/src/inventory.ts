@@ -76,6 +76,15 @@ export function cloneInventory(inv: Inventory): Inventory { return { slots: inv.
 import { Block } from './blocks';
 import { ItemId } from './items';
 /** What a broken block gives (design §3: own drop table). null = nothing. */
+/** One use of a tool or weapon: durability drops by 1 and the item is gone at 0. Returns true if a tool was worn. */
+export function wearTool(inv: Inventory, slot: number): boolean {
+  const s = inv.slots[slot];
+  if (!s || s.durability === undefined) return false;
+  s.durability -= 1;
+  if (s.durability <= 0) inv.slots[slot] = null;
+  return true;
+}
+
 export function blockDrop(b: Block): { item: number; count: number } | null {
   switch (b) {
     case Block.Air: case Block.Water: case Block.BoilingMud: case Block.Deepstone: case Block.SoulChest: case Block.Leaves: return null;
