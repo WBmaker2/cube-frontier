@@ -15,7 +15,7 @@ export interface PlayerState {
   pos: [number, number, number]; yaw: number; pitch: number; flags: number; lastMoveAt: number;
   sentCols: Set<string>; badMsgs: number; lastChatAt: number;
   inventory: (Stack | null)[]; stats: { hp: number; stamina: number };
-  dead: boolean; fallPeak: number | null; mudMs: number; lastHitAt: number;
+  dead: boolean; fallPeak: number | null; mudMs: number; lastHitAt: number; mutedUntil: number;
 }
 
 const DELTA_RADIUS = 8; // sub columns
@@ -82,7 +82,7 @@ export class WorldCore {
   get onlineCount() { return this.seats.online.size; }
 
   // ---------- connection lifecycle ----------
-  join(conn: Conn, who: { key: string; nickname: string }): 'ok' | 'WORLD_FULL' {
+  join(conn: Conn, who: { key: string; nickname: string; mutedUntil?: number }): 'ok' | 'WORLD_FULL' {
     const isOwner = who.key === this.init.ownerKey;
     // replace an existing connection of the same player
     for (const [cid, p] of this.players) if (p.key === who.key) { p.conn.close(4000, 'replaced'); this.removePlayer(cid, false); }
@@ -102,7 +102,7 @@ export class WorldCore {
       pos: rec?.pos ?? [...this.spawn], yaw: 0, pitch: 0, flags: 0, lastMoveAt: this.now,
       sentCols: new Set(), badMsgs: 0, lastChatAt: 0,
       inventory: rec?.inventory ?? [], stats: rec?.stats ?? { hp: 10, stamina: 10 },
-      dead: false, fallPeak: null, mudMs: 0, lastHitAt: 0,
+      dead: false, fallPeak: null, mudMs: 0, lastHitAt: 0, mutedUntil: who.mutedUntil ?? 0,
     };
     this.players.set(conn.id, p);
     this.send(p, { t: S.Welcome, seed: this.init.seed, playerId: slot, spawn: p.pos, epoch: this.epoch, now: this.now, pvp: this.pvp, mode: this.mode === 'creative' ? 1 : 0, isOwner });

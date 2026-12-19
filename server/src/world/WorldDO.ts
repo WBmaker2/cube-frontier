@@ -4,6 +4,7 @@ import { WorldCore, type GameMode } from './WorldCore';
 import { SqlPersist } from './persistence';
 import type { Conn } from './session';
 import { installGameplay } from './gameplay';
+import { purgeChatLog, CHAT_KEEP_MS } from './chatSystem';
 
 const USAGE_REPORT_MS = 60_000;
 const TICK_MS = 100;
@@ -12,6 +13,7 @@ const TICK_MS = 100;
 export class WorldDO extends DurableObject<Env> {
   private persist: SqlPersist;
   private core: WorldCore | null = null;
+  private systems: ReturnType<typeof installGameplay> | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private wsMsgs = 0;
   private lastUsageReport = Date.now();
@@ -34,7 +36,7 @@ export class WorldDO extends DurableObject<Env> {
       worldId: this.persist.meta('id') ?? '', seed: Number(seed), ownerKey: this.persist.meta('owner') ?? '',
       persist: this.persist, now: () => Date.now(), mode: (this.persist.meta('mode') as GameMode) ?? 'survival', pvp: this.persist.meta('pvp') === '1',
     });
-    installGameplay(this.core, { env: this.env, persist: this.persist, worldId: this.persist.meta('id') ?? '' });
+    this.systems = installGameplay(this.core, { env: this.env, persist: this.persist, worldId: this.persist.meta('id') ?? '' });
     return this.core;
   }
 
@@ -52,6 +54,11 @@ export class WorldDO extends DurableObject<Env> {
     if (url.pathname === '/status') {
       const core = this.getCore();
       return Response.json({ online: core?.onlineCount ?? 0, name: this.persist.meta('name'), lastActiveAt: Number(this.persist.meta('lastActiveAt') ?? 0), subs: this.persist.allSubKeys().length });
+    }
+    if (url.pathname === '/report-context') {
+      this.getCore();
+      const ctx = this.systems?.chat.reportContext(Number(url.searchParams.get('slot')));
+      return ctx ? Response.json(ctx) : Response.json({ error: 'NOT_FOUND' }, { status: 404 });
     }
     if (url.pathname === '/control' && req.method === 'POST') return this.control((await req.json()) as { action: string; arg?: string });
     if (url.pathname === '/backup') {
@@ -87,7 +94,7 @@ export class WorldDO extends DurableObject<Env> {
     const id = `c${++this.nextId}`;
     this.conns.set(server, id);
     const conn: Conn = { id, send: (b) => server.send(b), close: (c, r) => { try { server.close(c, r); } catch { /* ignore */ } } };
-    const r = core.join(conn, { key, nickname: decodeURIComponent(nickname) });
+    const r = core.join(conn, { key, nickname: decodeURIComponent(nickname), mutedUntil: Number(req.headers.get('X-Muted-Until') ?? 0) || 0 });
     if (r === 'ok') {
       this.persist.setMeta('lastActiveAt', String(Date.now()));
       this.ensureTimer();
@@ -116,7 +123,7 @@ export class WorldDO extends DurableObject<Env> {
   private drop(ws: WebSocket) {
     const id = this.conns.get(ws);
     this.conns.delete(ws);
-    if (id && this.core) { this.core.leave(id); this.persist.setMeta('lastActiveAt', String(Date.now())); this.reportPresence(); }
+    if (id && this.core) { this.core.leave(id); this.persist.setMeta('lastActiveAt', String(Date.now())); this.reportPresence(); void this.scheduleChatPurge(); }
   }
 
   /** Every minute: incoming WebSocket messages go to the lobby's usage counter (÷ 20 there). */
@@ -126,6 +133,17 @@ export class WorldDO extends DurableObject<Env> {
     if (!n) return;
     const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')) as any;
     this.ctx.waitUntil(Promise.resolve(lobby.recordWs(n)).catch(() => {}));
+  }
+
+  /** Chat lines are deleted 7 days after they were written, by alarm (design §7.2). */
+  private async scheduleChatPurge() {
+    const oldest = purgeChatLog(this.persist, Date.now());
+    if (oldest != null && (await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(oldest + CHAT_KEEP_MS + 1000);
+  }
+  async alarm() {
+    const oldest = purgeChatLog(this.persist, Date.now());
+    if (this.core) this.systems?.chat.purge();
+    if (oldest != null) await this.ctx.storage.setAlarm(oldest + CHAT_KEEP_MS + 1000);
   }
 
   private reportPresence() {

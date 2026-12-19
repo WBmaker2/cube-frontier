@@ -58,6 +58,7 @@ export class RemotePlayers {
     }
   }
   names() { return [...this.players.values()].map((p) => p.name); }
+  idByName(name: string) { for (const [id, p] of this.players) if (p.name === name) return id; return null; }
   pick(o: number[], d: number[], maxDist: number): { id: number; dist: number } | null {
     let best: { id: number; dist: number } | null = null;
     for (const [id, p] of this.players) {

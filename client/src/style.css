@@ -41,3 +41,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1b1e;font-family:sy
 .rname{font-weight:700}.rneeds{margin-left:auto;font-size:12px;opacity:.75}
 .iclose{position:fixed;right:20px;top:16px;width:auto}
 .death{background:rgba(60,10,16,.55)}
+.chat{position:fixed;right:12px;bottom:12px;width:min(420px,60vw);pointer-events:none}
+.chatlist{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
+.chatline{background:rgba(6,16,20,.55);padding:4px 8px;border-radius:8px;font-size:13px;word-break:break-word}
+.chatline .from{font-weight:700;color:var(--amber)}.chatline.sys{color:#9fe3c4;font-style:italic}
+.chatin{pointer-events:auto;margin:0}

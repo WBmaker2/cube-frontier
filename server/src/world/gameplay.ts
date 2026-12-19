@@ -4,9 +4,33 @@ import type { SqlPersist } from './persistence';
 import { installInventory } from './inventorySystem';
 import { installSurvival } from './survivalSystem';
 import { installMobs } from './mobSystem';
+import { installChat } from './chatSystem';
+import { DEFAULT_BANNED } from '../../../shared/src/chatFilter';
+
+const SETTINGS_REFRESH_MS = 5 * 60_000;
+
 /** Installs gameplay systems (inventory, survival, mobs, chat) onto a world. */
-export function installGameplay(core: WorldCore, _ctx: { env: Env; persist: SqlPersist; worldId: string }) {
+export function installGameplay(core: WorldCore, ctx: { env: Env; persist: SqlPersist; worldId: string }) {
   installInventory(core);
   installSurvival(core);
   installMobs(core);
+  const lobby = () => ctx.env.LOBBY.get(ctx.env.LOBBY.idFromName('lobby')) as unknown as {
+    bannedWords(): Promise<string[]>; chatEnabled(): Promise<boolean>; resetInvite(w: string): Promise<string>; banFromWorld(w: string, k: string): Promise<void>;
+  };
+  let banned = DEFAULT_BANNED, enabled = true, fetchedAt = 0;
+  const refresh = () => {
+    if (Date.now() - fetchedAt < SETTINGS_REFRESH_MS) return;
+    fetchedAt = Date.now();
+    void Promise.all([lobby().bannedWords(), lobby().chatEnabled()]).then(([b, e]) => { banned = b; enabled = e; }).catch(() => {});
+  };
+  refresh();
+  core.addHooks({ onJoin: refresh });
+  const chat = installChat(core, {
+    worldId: ctx.worldId,
+    bannedWords: () => banned,
+    globalChatEnabled: () => enabled,
+    resetInvite: () => lobby().resetInvite(ctx.worldId),
+    banFromWorld: (key) => lobby().banFromWorld(ctx.worldId, key),
+  });
+  return { chat };
 }

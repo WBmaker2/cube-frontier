@@ -3,10 +3,25 @@ import type { MultiBackend } from '../game/multiBackend';
 import type { Hud } from './hud';
 import { InventoryPanel } from './inventoryPanel';
 import { h } from './dom';
+import { ChatBox, parseChatInput, CHAT_HELP } from './chat';
+import { api, errorText } from '../net/api';
 import { stationsNear } from '@shared/recipes';
 
 /** In-game multiplayer UI: hotbar, stats, status, inventory + crafting (E). Chat is added in a later task. */
-export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud: Hud, _leave: () => void) {
+export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud: Hud, _leave: () => void, ctx: { worldId: string; token: string } = { worldId: '', token: '' }) {
+  const chat = new ChatBox(ui, (raw) => {
+    const c = parseChatInput(raw);
+    if (c.kind === 'chat') b.chat(c.text);
+    else if (c.kind === 'owner') b.owner(c.cmd, c.arg);
+    else if (c.kind === 'help') chat.add('', CHAT_HELP, true);
+    else if (c.kind === 'report') {
+      const id = b.remotes.idByName(c.name);
+      if (id == null) { chat.add('', `'${c.name}' 님을 찾을 수 없어요.`, true); return; }
+      void api('/api/reports', { token: ctx.token, body: { worldId: ctx.worldId, targetPlayerId: id, reason: c.reason } })
+        .then((r) => chat.add('', r.error ? `신고하지 못했어요: ${errorText(r.error)}` : '신고가 관리자에게 전달됐어요. 고마워요.', true));
+    }
+  }, (open) => { game.input.enabled = !open; if (open) document.exitPointerLock?.(); });
+  b.listeners.chat = (from, text, system) => chat.add(from, text, system);
   const near = () => {
     const [x, y, z] = game.player.body.pos;
     return stationsNear((bx, by, bz) => game.world.store.get(bx, by, bz), Math.floor(x), Math.floor(y), Math.floor(z));
@@ -36,7 +51,12 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
     }
   };
   b.listeners.status = (s) => { if (s) hud.toast(s, 4000); };
-  b.actionHook = (a) => { if (a === 'inventory') toggle(); else if (a === 'menu' && panel.open) toggle(false); };
+  b.actionHook = (a) => {
+    if (chat.open) return;
+    if (a === 'inventory') toggle();
+    else if (a === 'chat' && !panel.open) chat.openInput();
+    else if (a === 'menu' && panel.open) toggle(false);
+  };
   refresh();
   game.onFrame = () => hud.setInfo([`${Math.round(game.fps)} fps · 시야 ${game.world.manager.viewDist}`, `접속 ${b.remotes.names().length + 1}명`]);
 }

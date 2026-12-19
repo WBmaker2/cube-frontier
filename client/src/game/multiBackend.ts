@@ -83,6 +83,8 @@ export class MultiBackend implements GameBackend {
     return false;
   }
   respawn() { this.net.send({ t: C.Respawn }); }
+  chat(text: string) { this.net.send({ t: C.Chat, text }); }
+  owner(cmd: string, arg: string) { this.net.send({ t: C.Owner, cmd, arg }); }
   craft(recipe: string) { this.net.send({ t: C.Craft, recipe }); }
   moveSlot(from: number, to: number) { this.net.send({ t: C.InvMove, from, to }); }
   onHotbar(i: number) { this.selected = Math.max(0, Math.min(7, i)); this.listeners.inv?.(); }

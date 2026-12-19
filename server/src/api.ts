@@ -9,7 +9,8 @@ export type LobbyApi = {
   createWorld(token: string, name: string, mode: 'survival' | 'creative'): Promise<any>;
   listWorlds(token: string): Promise<any>;
   joinByInvite(token: string, code: string): Promise<any>;
-  authorizeWs(token: string, worldId: string): Promise<{ ok: true; isOwner: boolean; playerId: string; nickname: string } | { ok: false; code: string }>;
+  authorizeWs(token: string, worldId: string): Promise<{ ok: true; isOwner: boolean; playerId: string; nickname: string; mutedUntil?: number } | { ok: false; code: string }>;
+  createReport(token: string, worldId: string, ctx: { targetKey: string; targetName: string; lines: { at: number; from: string; text: string }[] }, reason: string): Promise<any>;
   usageGate(): Promise<'ok' | 'warn' | 'block'>;
   record(requests: number): Promise<void>;
 };
@@ -25,7 +26,7 @@ async function body(req: Request): Promise<any> {
   try { return JSON.parse(text || '{}'); } catch { throw new Response('bad json', { status: 400 }); }
 }
 
-const errStatus = (e: string) => (e === 'BAD_TOKEN' ? 401 : e.startsWith('LIMIT') ? 403 : e === 'NOT_FOUND' ? 404 : 400);
+const errStatus = (e: string) => (e === 'BAD_TOKEN' ? 401 : e.startsWith('LIMIT') || e === 'BANNED' || e === 'NOT_MEMBER' ? 403 : e === 'NOT_FOUND' ? 404 : e === 'RATE_LIMIT' ? 429 : 400);
 
 export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers): Promise<Response | null> {
   const p = url.pathname;
@@ -42,7 +43,7 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
       const a = await lobby.authorizeWs(url.searchParams.get('token') ?? '', worldId);
       if (!a.ok) return new Response(a.code, { status: 403 });
       const h = new Headers(req.headers);
-      h.set('X-Player-Key', a.playerId); h.set('X-Nickname', encodeURIComponent(a.nickname));
+      h.set('X-Player-Key', a.playerId); h.set('X-Nickname', encodeURIComponent(a.nickname)); h.set('X-Muted-Until', String(a.mutedUntil ?? 0));
       const stub = env.WORLD.get(env.WORLD.idFromName(worldId));
       return stub.fetch(new Request('https://world/ws', { headers: h }));
     }
@@ -64,6 +65,14 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
           delete out.seed;
         }
       } else if (p === '/api/worlds/join' && req.method === 'POST') out = await lobby.joinByInvite(tok, String((await body(req)).inviteCode ?? ''));
+      else if (p === '/api/reports' && req.method === 'POST') {
+        const b = await body(req);
+        const worldId = String(b.worldId ?? '');
+        if (!/^[a-f0-9]{16}$/.test(worldId)) return json({ error: 'NOT_FOUND' }, 404, cors);
+        const r = await env.WORLD.get(env.WORLD.idFromName(worldId)).fetch(new Request(`https://world/report-context?slot=${Number(b.targetPlayerId) | 0}`));
+        if (!r.ok) return json({ error: 'NOT_FOUND' }, 404, cors);
+        out = await lobby.createReport(tok, worldId, (await r.json()) as any, String(b.reason ?? '').slice(0, 200));
+      }
       else return null;
     }
     if (out && typeof out === 'object' && 'error' in out) return json(out, errStatus(out.error), cors);

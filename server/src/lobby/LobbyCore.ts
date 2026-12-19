@@ -22,7 +22,8 @@ export class LobbyCore {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, token_hash TEXT UNIQUE, recovery_hash TEXT UNIQUE, nickname TEXT, created_at INTEGER, last_seen INTEGER, banned INTEGER DEFAULT 0, muted_until INTEGER DEFAULT 0);
       CREATE TABLE IF NOT EXISTS worlds (id TEXT PRIMARY KEY, name TEXT, owner TEXT, invite TEXT UNIQUE, mode TEXT, created_at INTEGER, last_active INTEGER, online INTEGER DEFAULT 0, archived INTEGER DEFAULT 0, archived_at INTEGER, locked INTEGER DEFAULT 0);
       CREATE TABLE IF NOT EXISTS members (player TEXT, world TEXT, PRIMARY KEY (player, world));
-      CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);`);
+      CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS world_bans (world TEXT, player TEXT, PRIMARY KEY (world, player));`);
   }
 
   setting(k: string): string { const r = this.sql.exec('SELECT value FROM settings WHERE key = ?', k).toArray()[0]; return r ? String(r.value) : DEFAULTS[k] ?? ''; }
@@ -97,6 +98,7 @@ export class LobbyCore {
   joinByInvite(p: Player, code: string): { worldId: string } | { error: string } {
     const r = this.sql.exec('SELECT id FROM worlds WHERE invite = ?', code.trim().toUpperCase()).toArray()[0];
     if (!r) return { error: 'BAD_INVITE' };
+    if (p.banned || this.worldBanned(String(r.id), p.id)) return { error: 'BANNED' };
     this.sql.exec('INSERT OR IGNORE INTO members (player, world) VALUES (?, ?)', p.id, r.id);
     return { worldId: String(r.id) };
   }
@@ -108,6 +110,7 @@ export class LobbyCore {
     if (!w) return { ok: false, code: 'BAD_INVITE' };
     if (w.archived) return { ok: false, code: 'ARCHIVED' };
     if (w.locked) return { ok: false, code: 'LOCKED' };
+    if (this.worldBanned(worldId, p.id)) return { ok: false, code: 'BANNED' };
     const member = this.sql.exec('SELECT 1 FROM members WHERE player = ? AND world = ?', p.id, worldId).toArray().length > 0;
     if (!member) return { ok: false, code: 'BAD_INVITE' };
     this.sql.exec('UPDATE players SET last_seen = ? WHERE id = ?', this.now(), p.id);
@@ -123,6 +126,14 @@ export class LobbyCore {
 
   presence(worldId: string, online: number) {
     this.sql.exec('UPDATE worlds SET online = ?, last_active = ? WHERE id = ?', online, this.now(), worldId);
+  }
+  isMember(worldId: string, playerId: string) { return this.sql.exec('SELECT 1 FROM members WHERE player = ? AND world = ?', playerId, worldId).toArray().length > 0; }
+  worldBanned(worldId: string, playerId: string) { return this.sql.exec('SELECT 1 FROM world_bans WHERE world = ? AND player = ?', worldId, playerId).toArray().length > 0; }
+  /** Owner ban: removes membership and blocks rejoining by invite. */
+  banFromWorld(worldId: string, playerId: string) {
+    if (this.worldOwner(worldId) === playerId) return;
+    this.sql.exec('INSERT OR IGNORE INTO world_bans (world, player) VALUES (?, ?)', worldId, playerId);
+    this.sql.exec('DELETE FROM members WHERE world = ? AND player = ?', worldId, playerId);
   }
   setBanned(playerId: string, banned: boolean) { this.sql.exec('UPDATE players SET banned = ? WHERE id = ?', banned ? 1 : 0, playerId); }
   setMuted(playerId: string, until: number) { this.sql.exec('UPDATE players SET muted_until = ? WHERE id = ?', until, playerId); }

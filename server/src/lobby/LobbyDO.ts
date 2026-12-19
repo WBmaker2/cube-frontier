@@ -2,6 +2,9 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from '../env';
 import { LobbyCore } from './LobbyCore';
 import { Usage, DEFAULT_USAGE_CFG, type UsageCfg } from './usage';
+import { Reports } from './reports';
+
+const REPORT_LIMIT = 5, REPORT_WINDOW = 3600_000, DAY_MS = 24 * 3600_000;
 
 const RECOVER_LIMIT = 5, RECOVER_WINDOW = 15 * 60_000;
 
@@ -10,10 +13,14 @@ export class LobbyDO extends DurableObject<Env> {
   core: LobbyCore;
   private recoverTries = new Map<string, { n: number; until: number }>();
   usage: Usage;
+  reports: Reports;
+  private reportTries = new Map<string, number[]>();
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.core = new LobbyCore(ctx.storage.sql as any);
     this.core.migrate();
+    this.reports = new Reports(ctx.storage.sql as any); this.reports.migrate();
+    void ctx.storage.getAlarm().then((a) => { if (a == null) return ctx.storage.setAlarm(Date.now() + DAY_MS); });
     this.usage = new Usage({ load: () => this.core.setting('usage') || null, save: (v) => this.core.setSetting('usage', v) });
   }
 
@@ -33,10 +40,23 @@ export class LobbyDO extends DurableObject<Env> {
     const p = await this.core.auth(token);
     if (!p) return { ok: false as const, code: 'BAD_TOKEN' };
     const r = this.core.authorizeJoin(p, worldId);
-    return r.ok ? { ...r, playerId: p.id, nickname: p.nickname } : r;
+    return r.ok ? { ...r, playerId: p.id, nickname: p.nickname, mutedUntil: p.mutedUntil } : r;
   }
   presence(worldId: string, online: number) { this.core.presence(worldId, online); }
   resetInvite(worldId: string) { return this.core.resetInvite(worldId); }
+  banFromWorld(worldId: string, playerId: string) { this.core.banFromWorld(worldId, playerId); }
+  async createReport(token: string, worldId: string, ctx: { targetKey: string; lines: { at: number; from: string; text: string }[] }, reason: string) {
+    const p = await this.core.auth(token);
+    if (!p) return { error: 'BAD_TOKEN' };
+    if (!this.core.isMember(worldId, p.id)) return { error: 'NOT_MEMBER' };
+    const now = Date.now(), recent = (this.reportTries.get(p.id) ?? []).filter((t) => now - t < REPORT_WINDOW);
+    if (recent.length >= REPORT_LIMIT) return { error: 'RATE_LIMIT' };
+    recent.push(now); this.reportTries.set(p.id, recent);
+    const id = this.reports.create({ worldId, reporter: p.id, target: String(ctx.targetKey ?? ''), reason, lines: Array.isArray(ctx.lines) ? ctx.lines : [] });
+    return { id };
+  }
+  /** Daily: delete report chat lines older than 7 days (design §7.2). */
+  async alarm() { this.reports.purge(); await this.ctx.storage.setAlarm(Date.now() + DAY_MS); }
   playerInfo(id: string) { return this.core.player(id); }
   bannedWords() { return this.core.bannedWords(); }
   chatEnabled() { return this.core.setting('chatEnabled') === '1'; }

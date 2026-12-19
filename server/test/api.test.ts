@@ -78,3 +78,17 @@ test('bodies over 4 KB are rejected', async () => {
   const r = await handleRequest(post('/api/players', { nickname: 'x'.repeat(5000) }), e);
   expect(r.status).toBe(413);
 });
+
+test('POST /api/reports attaches the world chat context and stores an open report', async () => {
+  const { e, core } = env();
+  const reports: any[] = [];
+  const base = e.LOBBY.get();
+  e.LOBBY.get = () => ({ ...base, createReport: async (t: string, w: string, ctx: any, reason: string) => { const p = await core.auth(t); if (!p) return { error: 'BAD_TOKEN' }; reports.push({ reporter: p.id, w, ctx, reason }); return { id: reports.length }; } });
+  e.WORLD.get = () => ({ fetch: async (req: Request) => new Response(JSON.stringify(req.url.includes('/report-context') ? { targetKey: 'p2', targetName: '구름', lines: [{ at: 1, from: '구름', text: '나쁜 말' }] } : { ok: true })) });
+  const p = await (await handleRequest(post('/api/players', { nickname: '바위토끼' }), e)).json() as any;
+  const r = await handleRequest(post('/api/reports', { worldId: '0123456789abcdef', targetPlayerId: 3, reason: '욕설' }, p.token), e);
+  expect(r.status).toBe(200);
+  expect(reports[0].ctx.targetKey).toBe('p2');
+  expect(reports[0].ctx.lines.length).toBe(1);
+  expect(reports[0].reason).toBe('욕설');
+});

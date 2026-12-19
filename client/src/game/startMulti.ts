@@ -41,7 +41,7 @@ export async function startMulti(worldId: string, acc: Account, back: () => void
     clear(ui);
     hud = new Hud(ui, atlas);
     const { installMultiUi } = await import('../ui/multiUi');
-    installMultiUi(ui, game, backend, hud, () => { game?.stop(); back(); });
+    installMultiUi(ui, game, backend, hud, () => { game?.stop(); back(); }, { worldId, token: acc.token });
     (window as any).__game = game; (window as any).__backend = backend;
     game.start();
   });
