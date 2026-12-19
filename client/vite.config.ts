@@ -13,10 +13,11 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: resolve(__dirname, 'index.html'),
-        admin: resolve(__dirname, '../admin/admin.html'),
+        admin: resolve(__dirname, 'admin.html'),
       },
     },
   },
   worker: { format: 'es' },
+  server: { fs: { allow: [resolve(__dirname, '..')] } },
   resolve: { alias: { '@shared': resolve(__dirname, '../shared/src') } },
 });

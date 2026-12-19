@@ -1,0 +1,74 @@
+import { h, clear } from './dom';
+import { ITEMS } from '@shared/items';
+import type { Stack } from '@shared/protocol';
+import type { AtlasMeta } from '../render/atlas';
+import { tileName } from '../render/tiles';
+import type { Block } from '@shared/blocks';
+
+/** Bottom-left circular hotbar (8 slots on an arc) + thin HP/stamina bars (design §8). */
+export class Hud {
+  root = h('div');
+  private hot = h('div', { class: 'hotbar' });
+  private bars = h('div', { class: 'bars' });
+  private hp = h('i'); private st = h('i');
+  private info = h('div', { class: 'info' });
+  private toastEl: HTMLElement | null = null;
+  private iconCache = new Map<number, HTMLCanvasElement>();
+
+  constructor(parent: HTMLElement, private atlas: { meta: AtlasMeta; image: TexImageSource | ImageData }) {
+    this.bars.append(h('div', { class: 'bar hp' }, this.hp), h('div', { class: 'bar st' }, this.st));
+    this.root.append(h('div', { class: 'crosshair' }), this.hot, this.bars, this.info);
+    parent.append(this.root);
+    this.setStats(10, 10);
+  }
+
+  setHotbar(slots: (Stack | null)[], selected: number) {
+    clear(this.hot);
+    slots.slice(0, 8).forEach((s, i) => {
+      const a = (-90 + i * (90 / 7)) * (Math.PI / 180); // arc from up to right
+      const x = 10 + Math.cos(a) * 150, y = 150 + Math.sin(a) * 150;
+      const el = h('div', { class: 'slot' + (i === selected ? ' sel' : ''), style: { left: `${x}px`, top: `${y}px` }, title: s ? ITEMS[s.item]?.name ?? '' : '' });
+      if (s) {
+        const icon = this.icon(s.item);
+        el.append(icon ?? document.createTextNode((ITEMS[s.item]?.name ?? '?').slice(0, 4)));
+        if (s.count > 1) el.append(h('span', { class: 'cnt' }, String(s.count)));
+      }
+      this.hot.append(el);
+    });
+  }
+
+  private icon(item: number): HTMLCanvasElement | null {
+    if (item >= 256) return null;
+    if (this.iconCache.has(item)) return this.iconCache.get(item)!.cloneNode(true) as HTMLCanvasElement;
+    const cell = this.atlas.meta.tiles[tileName(item as Block, 0)];
+    if (!cell) return null;
+    const c = h('canvas', { width: 16, height: 16 }) as HTMLCanvasElement;
+    const ctx = c.getContext('2d'); if (!ctx) return null;
+    const img = this.atlas.image;
+    if (img instanceof ImageData) {
+      const sub = new ImageData(16, 16);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const o = ((cell[1] * 16 + y) * img.width + cell[0] * 16 + x) * 4;
+        sub.data.set(img.data.subarray(o, o + 4), (y * 16 + x) * 4);
+      }
+      ctx.putImageData(sub, 0, 0);
+    } else ctx.drawImage(img as CanvasImageSource, cell[0] * 16, cell[1] * 16, 16, 16, 0, 0, 16, 16);
+    this.iconCache.set(item, c);
+    const copy = h('canvas', { width: 16, height: 16 }) as HTMLCanvasElement;
+    copy.getContext('2d')?.drawImage(c, 0, 0);
+    return copy;
+  }
+
+  setStats(hp: number, stamina: number) {
+    this.hp.style.width = `${(hp / 10) * 100}%`;
+    this.st.style.width = `${(stamina / 10) * 100}%`;
+  }
+  setInfo(lines: string[]) { clear(this.info); lines.forEach((l) => this.info.append(h('div', {}, l))); }
+  toast(text: string, ms = 2500) {
+    this.toastEl?.remove();
+    const t = h('div', { class: 'toast' }, text);
+    this.root.append(t); this.toastEl = t;
+    setTimeout(() => t.remove(), ms);
+  }
+  destroy() { this.root.remove(); }
+}

@@ -20,7 +20,7 @@ uniform sampler2D atlas; uniform float tiles; uniform float daylight; uniform ve
 varying vec2 vUv; varying vec2 vTile; varying float vSky; varying float vBlock; varying float vFog;
 void main(){
   vec2 uv = (vTile + fract(vUv)) / tiles;
-  vec4 c = texture2D(atlas, vec2(uv.x, 1.0 - uv.y));
+  vec4 c = texture2D(atlas, uv); // textures are uploaded with flipY=false: row 0 = top tile row
   if (c.a < alphaCut) discard;
   float l = max(max(vSky * daylight, vBlock), 0.12);
   gl_FragColor = vec4(mix(c.rgb * l, fogColor, vFog), c.a);

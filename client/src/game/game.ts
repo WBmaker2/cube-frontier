@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+import { Block } from '@shared/blocks';
+import { WorldView } from './worldView';
+import { PlayerController, EYE } from '../player/controller';
+import { Input, type InputMode, type Action } from '../player/input';
+import { skyFor } from '../render/sky';
+import type { AtlasMeta } from '../render/atlas';
+
+export interface GameBackend {
+  /** Called when the player finishes mining a block. */
+  breakBlock(x: number, y: number, z: number): void;
+  placeBlock(x: number, y: number, z: number, face: [number, number, number]): void;
+  heldItem(): number | null;
+  /** Called every frame (send movement, process timers). */
+  tick(game: Game, dt: number): void;
+  onAction?(game: Game, a: Action): void;
+  onHotbar?(i: number): void;
+  onHotbarScroll?(dir: 1 | -1): void;
+  timeOfDay(): { phase: 'day' | 'night'; t: number };
+  dispose?(): void;
+}
+
+export interface GameOptions { seed: number; spawn: [number, number, number]; viewDist: number; renderScale: number; inputMode: InputMode; sensitivity: number; atlas: { meta: AtlasMeta; image: TexImageSource | ImageData } }
+
+export class Game {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(70, 1, 0.1, 400);
+  readonly world: WorldView;
+  readonly player: PlayerController;
+  readonly input: Input;
+  readonly overlay = new THREE.Group();
+  private highlight: THREE.LineSegments;
+  private last = performance.now();
+  private fpsAcc = { t: 0, frames: 0, lowFor: 0 };
+  fps = 60;
+  running = false;
+  private raf = 0;
+  onFrame: (dt: number) => void = () => {};
+
+  constructor(readonly canvas: HTMLCanvasElement, public backend: GameBackend, private opts: GameOptions) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
+    this.renderer.setPixelRatio(Math.min(1, devicePixelRatio) * opts.renderScale);
+    const tex = opts.atlas.image instanceof ImageData
+      ? new THREE.DataTexture(new Uint8Array(opts.atlas.image.data.buffer), opts.atlas.image.width, opts.atlas.image.height, THREE.RGBAFormat)
+      : new THREE.Texture(opts.atlas.image as HTMLImageElement);
+    tex.flipY = false;
+    tex.needsUpdate = true;
+    this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist);
+    this.scene.add(this.world.meshes.group, this.overlay);
+    this.highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)), new THREE.LineBasicMaterial({ color: 0xffd27a }));
+    this.highlight.visible = false;
+    this.scene.add(this.highlight);
+    this.player = new PlayerController(opts.spawn, this.camera, this.world.store, {
+      breakBlock: (x, y, z) => this.backend.breakBlock(x, y, z),
+      placeBlock: (x, y, z, f) => this.backend.placeBlock(x, y, z, f),
+      heldItem: () => this.backend.heldItem(),
+    });
+    this.input = new Input(canvas, opts.inputMode, {
+      onBreakStart: () => { this.player.breaking = true; },
+      onBreakEnd: () => { this.player.breaking = false; },
+      onPlace: () => this.player.place(),
+      onAction: (a) => this.backend.onAction?.(this, a),
+      onHotbar: (i) => this.backend.onHotbar?.(i),
+      onHotbarScroll: (d) => this.backend.onHotbarScroll?.(d),
+    });
+    this.input.sensitivity = opts.sensitivity;
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  resize() {
+    const w = innerWidth, h = innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+
+  setRenderScale(s: number) { this.renderer.setPixelRatio(Math.min(1, devicePixelRatio) * s); this.resize(); }
+
+  /** Is the sub-chunk the player stands in (and the one below) loaded? Freeze physics until then. */
+  private loadedAtPlayer() {
+    const [x, y, z] = this.player.body.pos;
+    const cy = Math.floor(y / 16);
+    return this.world.store.hasSub(x >> 4, Math.max(0, cy), z >> 4) && (cy <= 0 || this.world.store.hasSub(x >> 4, cy - 1, z >> 4));
+  }
+
+  start() {
+    this.running = true;
+    const loop = () => {
+      if (!this.running) return;
+      this.raf = requestAnimationFrame(loop);
+      const now = performance.now();
+      const dt = Math.min(0.1, (now - this.last) / 1000);
+      this.last = now;
+      this.frame(dt);
+    };
+    this.last = performance.now();
+    loop();
+  }
+
+  stop() { this.running = false; cancelAnimationFrame(this.raf); this.backend.dispose?.(); }
+
+  private frame(dt: number) {
+    const inp = this.input.move(this.player.fly);
+    this.player.update(dt, inp, this.input.pitch, this.loadedAtPlayer());
+    const p = this.player.body.pos;
+    this.world.update([p[0], p[1] + EYE, p[2]]);
+    const tgt = this.player.target;
+    this.highlight.visible = !!tgt;
+    if (tgt) this.highlight.position.set(tgt.hit[0] + 0.5, tgt.hit[1] + 0.5, tgt.hit[2] + 0.5);
+    const tod = this.backend.timeOfDay();
+    const sky = skyFor(tod.phase, tod.t);
+    const underwater = this.world.store.get(Math.floor(p[0]), Math.floor(p[1] + EYE), Math.floor(p[2])) === Block.Water;
+    const fogColor = underwater ? new THREE.Color(0x1d4f7a) : sky.color;
+    const far = underwater ? 12 : this.world.manager.viewDist * 16;
+    this.scene.background = fogColor;
+    this.world.meshes.setEnvironment(sky.daylight, fogColor, far);
+    this.backend.tick(this, dt);
+    this.onFrame(dt);
+    this.renderer.render(this.scene, this.camera);
+    this.trackFps(dt);
+  }
+
+  /** Design §6: if the 3 s average drops under 25 fps, shrink view distance by one (min 2). */
+  private trackFps(dt: number) {
+    const a = this.fpsAcc; a.t += dt; a.frames++;
+    if (a.t >= 3) {
+      this.fps = a.frames / a.t;
+      if (this.fps < 25 && this.world.manager.viewDist > 2) this.world.manager.setViewDistance(this.world.manager.viewDist - 1);
+      a.t = 0; a.frames = 0;
+    }
+  }
+}
