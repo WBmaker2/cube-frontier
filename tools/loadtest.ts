@@ -53,7 +53,7 @@ async function main() {
   if (!worldId) { const w = await post('/api/worlds', { name: '부하 테스트', mode: 'creative' }, bots[0].token); worldId = w.worldId; invite = w.inviteCode; }
   for (const b of bots.slice(1)) await post('/api/worlds/join', { inviteCode: invite }, b.token);
 
-  const results = [];
+  const results: ('ok' | 'full' | 'fail')[] = [];
   for (const b of bots.slice(0, BOTS)) results.push(await connect(b, worldId));
   const extra = await connect(bots[BOTS], worldId);
   const active = bots.slice(0, BOTS).filter((_, k) => results[k] === 'ok');
