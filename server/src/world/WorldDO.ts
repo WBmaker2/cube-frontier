@@ -88,6 +88,7 @@ export class WorldDO extends DurableObject<Env> {
     if (r === 'ok') {
       this.persist.setMeta('lastActiveAt', String(Date.now()));
       this.ensureTimer();
+      this.reportPresence();
     }
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -110,6 +111,13 @@ export class WorldDO extends DurableObject<Env> {
   private drop(ws: WebSocket) {
     const id = this.conns.get(ws);
     this.conns.delete(ws);
-    if (id && this.core) { this.core.leave(id); this.persist.setMeta('lastActiveAt', String(Date.now())); }
+    if (id && this.core) { this.core.leave(id); this.persist.setMeta('lastActiveAt', String(Date.now())); this.reportPresence(); }
+  }
+
+  private reportPresence() {
+    const id = this.persist.meta('id');
+    if (!id || !this.core) return;
+    const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')) as any;
+    this.ctx.waitUntil(Promise.resolve(lobby.presence(id, this.core.onlineCount)).catch(() => {}));
   }
 }

@@ -1,0 +1,75 @@
+import type { Env } from './env';
+import { json, originAllowed } from './http';
+
+const MAX_BODY = 4096;
+export type LobbyApi = {
+  createPlayer(nickname: string): Promise<unknown>;
+  recover(words: string[], ip: string): Promise<unknown>;
+  me(token: string): Promise<unknown>;
+  createWorld(token: string, name: string, mode: 'survival' | 'creative'): Promise<any>;
+  listWorlds(token: string): Promise<any>;
+  joinByInvite(token: string, code: string): Promise<any>;
+  authorizeWs(token: string, worldId: string): Promise<{ ok: true; isOwner: boolean; playerId: string; nickname: string } | { ok: false; code: string }>;
+  usageGate(): Promise<'ok' | 'warn' | 'block'>;
+  record(requests: number): Promise<void>;
+};
+
+export const lobbyOf = (env: Env) => env.LOBBY.get(env.LOBBY.idFromName('lobby')) as unknown as LobbyApi;
+const bearer = (req: Request) => req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+
+async function body(req: Request): Promise<any> {
+  const len = Number(req.headers.get('Content-Length') ?? 0);
+  if (len > MAX_BODY) throw new Response('too large', { status: 413 });
+  const text = await req.text();
+  if (text.length > MAX_BODY) throw new Response('too large', { status: 413 });
+  try { return JSON.parse(text || '{}'); } catch { throw new Response('bad json', { status: 400 }); }
+}
+
+const errStatus = (e: string) => (e === 'BAD_TOKEN' ? 401 : e.startsWith('LIMIT') ? 403 : e === 'NOT_FOUND' ? 404 : 400);
+
+export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers): Promise<Response | null> {
+  const p = url.pathname;
+  if (!p.startsWith('/api/') && !p.startsWith('/ws/')) return null;
+  try {
+    const lobby = lobbyOf(env);
+    if (p.startsWith('/ws/')) {
+      if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+      if (!originAllowed(req, env)) return new Response('forbidden', { status: 403 });
+      const worldId = p.slice(4);
+      if (!/^[a-f0-9]{16}$/.test(worldId)) return new Response('BAD_INVITE', { status: 403 });
+      const gate = await lobby.usageGate();
+      if (gate === 'block') return new Response('QUOTA', { status: 403 });
+      const a = await lobby.authorizeWs(url.searchParams.get('token') ?? '', worldId);
+      if (!a.ok) return new Response(a.code, { status: 403 });
+      const h = new Headers(req.headers);
+      h.set('X-Player-Key', a.playerId); h.set('X-Nickname', encodeURIComponent(a.nickname));
+      const stub = env.WORLD.get(env.WORLD.idFromName(worldId));
+      return stub.fetch(new Request('https://world/ws', { headers: h }));
+    }
+    void lobby.record(1);
+    const tok = bearer(req);
+    let out: any;
+    if (p === '/api/players' && req.method === 'POST') out = await lobby.createPlayer(String((await body(req)).nickname ?? ''));
+    else if (p === '/api/recover' && req.method === 'POST') { const b = await body(req); out = await lobby.recover(Array.isArray(b.words) ? b.words.slice(0, 4).map(String) : [], req.headers.get('CF-Connecting-IP') ?? ''); }
+    else {
+      if (!tok) return json({ error: 'BAD_TOKEN' }, 401, cors);
+      if (p === '/api/me') out = (await lobby.me(tok)) ?? { error: 'BAD_TOKEN' };
+      else if (p === '/api/worlds' && req.method === 'GET') { const r = await lobby.listWorlds(tok); out = Array.isArray(r) ? { worlds: r } : r; }
+      else if (p === '/api/worlds' && req.method === 'POST') {
+        const b = await body(req);
+        out = await lobby.createWorld(tok, String(b.name ?? ''), b.mode === 'creative' ? 'creative' : 'survival');
+        if (out.worldId) {
+          const me: any = await lobby.me(tok);
+          await env.WORLD.get(env.WORLD.idFromName(out.worldId)).fetch(new Request('https://world/init', { method: 'POST', body: JSON.stringify({ id: out.worldId, seed: out.seed, owner: me.id, name: String(b.name ?? '').trim().slice(0, 24), mode: b.mode === 'creative' ? 'creative' : 'survival' }) }));
+          delete out.seed;
+        }
+      } else if (p === '/api/worlds/join' && req.method === 'POST') out = await lobby.joinByInvite(tok, String((await body(req)).inviteCode ?? ''));
+      else return null;
+    }
+    if (out && typeof out === 'object' && 'error' in out) return json(out, errStatus(out.error), cors);
+    return json(out, 200, cors);
+  } catch (e) {
+    if (e instanceof Response) return e;
+    throw e;
+  }
+}

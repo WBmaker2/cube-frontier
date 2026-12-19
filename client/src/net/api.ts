@@ -1,0 +1,30 @@
+import { ENV, serverHttpUrl } from '../config';
+
+export type Account = { token: string; nickname: string };
+const KEY = 'cf-account';
+
+export function loadAccount(): Account | null {
+  try { const a = JSON.parse(localStorage.getItem(KEY) || 'null'); return a?.token ? a : null; } catch { return null; }
+}
+export function saveAccount(a: Account | null) { try { a ? localStorage.setItem(KEY, JSON.stringify(a)) : localStorage.removeItem(KEY); } catch { /* storage blocked */ } }
+
+export const ERROR_TEXT: Record<string, string> = {
+  LENGTH: '닉네임은 2~12자로 지어 주세요.', BANNED_WORD: '쓸 수 없는 낱말이 들어 있어요.', CHARS: '한글, 영어, 숫자만 쓸 수 있어요.',
+  LIMIT_PER_PLAYER: '월드는 한 사람당 3개까지 만들 수 있어요.', LIMIT_TOTAL: '서버에 월드가 가득 찼어요. 관리자에게 문의하세요.',
+  BAD_INVITE: '초대 코드가 맞지 않아요.', BAD_TOKEN: '계정 정보가 맞지 않아요. 복구 단어로 되찾아 주세요.', NOT_FOUND: '그 복구 단어로 된 계정이 없어요.',
+  WORLD_FULL: '월드가 가득 찼어요 (최대 15명). 잠시 뒤에 다시 들어와 주세요.', BANNED: '이 계정은 이용이 제한되었어요.', MAINTENANCE: '지금은 점검 중이에요.',
+  QUOTA: '이번 기간의 플레이 시간을 다 썼어요. 관리자에게 문의하세요.', ARCHIVED: '오래 쓰지 않아 보관된 월드예요.', LOCKED: '관리자가 잠근 월드예요.', KICKED: '월드에서 내보내졌어요.',
+  RATE_LIMIT: '시도가 너무 많아요. 15분 뒤에 다시 해 주세요.', NAME: '월드 이름을 입력해 주세요.', NETWORK: '서버에 연결할 수 없어요.',
+};
+export const errorText = (c: string) => ERROR_TEXT[c] ?? `문제가 생겼어요 (${c})`;
+
+export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; token?: string } = {}): Promise<T & { error?: string }> {
+  try {
+    const res = await fetch(serverHttpUrl(ENV) + path, {
+      method: opts.method ?? (opts.body ? 'POST' : 'GET'),
+      headers: { ...(opts.body ? { 'Content-Type': 'application/json' } : {}), ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) },
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    return (await res.json().catch(() => ({ error: `HTTP_${res.status}` }))) as T & { error?: string };
+  } catch { return { error: 'NETWORK' } as T & { error?: string }; }
+}

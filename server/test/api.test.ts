@@ -1,0 +1,80 @@
+import { handleRequest, addRoute } from '../src/index';
+import { apiRoute } from '../src/api';
+import { LobbyCore } from '../src/lobby/LobbyCore';
+import { sqlShim } from './sqlShim';
+
+addRoute(apiRoute);
+const ORIGIN = 'https://me.github.io';
+
+function env() {
+  const core = new LobbyCore(sqlShim() as any); core.migrate();
+  const worldCalls: { name: string; url: string; headers: Headers }[] = [];
+  const e: any = {
+    ALLOWED_ORIGIN: ORIGIN,
+    LOBBY: { idFromName: () => 'lobby', get: () => lobbyApi(core) },
+    WORLD: { idFromName: (n: string) => n, get: (n: string) => ({ fetch: async (req: Request) => { worldCalls.push({ name: n, url: req.url, headers: req.headers }); return new Response(req.url.endsWith('/ws') ? 'upgraded' : '{"ok":true}', { status: 200 }); } }) },
+  };
+  return { e, core, worldCalls };
+}
+
+// Same surface as LobbyDO's RPC methods.
+function lobbyApi(core: LobbyCore) {
+  return {
+    createPlayer: (n: string) => core.createPlayer(n),
+    recover: (w: string[]) => core.recover(w),
+    me: async (t: string) => core.auth(t),
+    createWorld: async (t: string, name: string, mode: any) => { const p = await core.auth(t); return p ? core.createWorld(p, name, mode) : { error: 'BAD_TOKEN' }; },
+    listWorlds: async (t: string) => { const p = await core.auth(t); return p ? core.listWorlds(p) : { error: 'BAD_TOKEN' }; },
+    joinByInvite: async (t: string, c: string) => { const p = await core.auth(t); return p ? core.joinByInvite(p, c) : { error: 'BAD_TOKEN' }; },
+    authorizeWs: async (t: string, w: string) => { const p = await core.auth(t); if (!p) return { ok: false, code: 'BAD_TOKEN' }; const r = core.authorizeJoin(p, w); return r.ok ? { ...r, playerId: p.id, nickname: p.nickname } : r; },
+    usageGate: async () => 'ok',
+    record: async () => {},
+  };
+}
+
+const post = (path: string, body: unknown, token?: string) => new Request('https://api' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+const get = (path: string, token?: string, extra: Record<string, string> = {}) => new Request('https://api' + path, { headers: { Origin: ORIGIN, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra } });
+
+test('create player → create world → list → websocket forwarded with identity headers', async () => {
+  const { e, worldCalls } = env();
+  const p = await (await handleRequest(post('/api/players', { nickname: '바위토끼' }), e)).json() as any;
+  expect(p.token).toBeTruthy();
+  const w = await (await handleRequest(post('/api/worlds', { name: '마을', mode: 'survival' }, p.token), e)).json() as any;
+  expect(w.inviteCode).toHaveLength(6);
+  expect(worldCalls.some((c) => c.url.endsWith('/init'))).toBe(true);
+  const list = await (await handleRequest(get('/api/worlds', p.token), e)).json() as any;
+  expect(list.worlds[0].name).toBe('마을');
+  const ws = await handleRequest(get(`/ws/${w.worldId}?token=${p.token}`, undefined, { Upgrade: 'websocket' }), e);
+  expect(await ws.text()).toBe('upgraded');
+  const fwd = worldCalls.find((c) => c.url.endsWith('/ws'))!;
+  expect(fwd.headers.get('X-Nickname')).toBe(encodeURIComponent('바위토끼'));
+  expect(fwd.headers.get('X-Player-Key')).toBeTruthy();
+});
+
+test('websocket from a foreign origin is refused with 403', async () => {
+  const { e } = env();
+  const r = await handleRequest(new Request('https://api/ws/abc?token=x', { headers: { Upgrade: 'websocket', Origin: 'https://evil.example' } }), e);
+  expect(r.status).toBe(403);
+});
+
+test('websocket for a non-member is refused before reaching the world', async () => {
+  const { e, worldCalls } = env();
+  const o = await (await handleRequest(post('/api/players', { nickname: '주인' }), e)).json() as any;
+  const w = await (await handleRequest(post('/api/worlds', { name: 'x', mode: 'survival' }, o.token), e)).json() as any;
+  const g = await (await handleRequest(post('/api/players', { nickname: '손님' }), e)).json() as any;
+  const r = await handleRequest(get(`/ws/${w.worldId}?token=${g.token}`, undefined, { Upgrade: 'websocket' }), e);
+  expect(r.status).toBe(403);
+  expect(await r.text()).toBe('BAD_INVITE');
+  expect(worldCalls.filter((c) => c.url.endsWith('/ws')).length).toBe(0);
+});
+
+test('API without a token is 401', async () => {
+  const { e } = env();
+  expect((await handleRequest(get('/api/worlds'), e)).status).toBe(401);
+});
+
+test('bodies over 4 KB are rejected', async () => {
+  const { e } = env();
+  const r = await handleRequest(post('/api/players', { nickname: 'x'.repeat(5000) }), e);
+  expect(r.status).toBe(413);
+});
