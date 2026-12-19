@@ -1,6 +1,6 @@
 // Binary wire protocol (design §5.2). Decoders never throw: bad input → null.
 export enum C { Move = 1, BlockReq = 2, Craft = 3, InvMove = 4, Chat = 5, Hello = 6, Attack = 7, Owner = 8, Use = 9, Eat = 10, Respawn = 11 }
-export enum S { Welcome = 101, SubDelta = 102, Players = 103, BlockSet = 104, Mobs = 105, Time = 106, Inv = 107, Chat = 108, Error = 109, Stats = 110, PlayerInfo = 111, Correct = 112, Container = 113 }
+export enum S { Welcome = 101, SubDelta = 102, Players = 103, BlockSet = 104, Mobs = 105, Time = 106, Inv = 107, Chat = 108, Error = 109, Stats = 110, PlayerInfo = 111, Correct = 112, Container = 113, Mode = 114, Journal = 115, Goal = 116, Notice = 117 }
 
 export type ErrorCode = 'WORLD_FULL' | 'BAD_INVITE' | 'BANNED' | 'MAINTENANCE' | 'QUOTA' | 'ARCHIVED' | 'BAD_TOKEN' | 'KICKED' | 'LOCKED';
 export const MAX_CLIENT_MSG = 1024;
@@ -35,7 +35,15 @@ export type ServerMsg =
   | { t: S.Stats; hp: number; stamina: number; air: number }
   | { t: S.PlayerInfo; id: number; name: string; left: boolean }
   | { t: S.Correct; x: number; y: number; z: number }
-  | { t: S.Container; x: number; y: number; z: number; slots: (Stack | null)[] };
+  | { t: S.Container; x: number; y: number; z: number; slots: (Stack | null)[] }
+  /** Spectating (owner only) and teacher pause, sent to each player when either changes. */
+  | { t: S.Mode; spectator: boolean; paused: boolean }
+  /** Unlocked explorer-journal entries; fresh = unlocked just now (toast). */
+  | { t: S.Journal; ids: string[]; fresh: string[] }
+  /** Class goal; need 0 = no goal. */
+  | { t: S.Goal; text: string; have: number; need: number }
+  /** Teacher announcement shown as a banner. */
+  | { t: S.Notice; text: string };
 
 const enc = new TextEncoder();
 const dec = new TextDecoder('utf-8', { fatal: true });
@@ -153,6 +161,10 @@ export function encodeServer(m: ServerMsg): ArrayBuffer {
     case S.PlayerInfo: w.u8(m.id).str(m.name).u8(m.left ? 1 : 0); break;
     case S.Correct: w.f32(m.x).f32(m.y).f32(m.z); break;
     case S.Container: w.i16(m.x).i16(m.y).i16(m.z); writeSlots(w, m.slots); break;
+    case S.Mode: w.u8((m.spectator ? 1 : 0) | (m.paused ? 2 : 0)); break;
+    case S.Journal: w.u8(m.ids.length); for (const id of m.ids) w.str(id); w.u8(m.fresh.length); for (const id of m.fresh) w.str(id); break;
+    case S.Goal: w.str(m.text).u16(m.have).u16(m.need); break;
+    case S.Notice: w.str(m.text); break;
   }
   return w.done();
 }
@@ -175,6 +187,10 @@ export function decodeServer(buf: ArrayBuffer): ServerMsg | null {
       case S.PlayerInfo: m = { t, id: r.u8(), name: r.str(), left: !!r.u8() }; break;
       case S.Correct: m = { t, x: r.f32(), y: r.f32(), z: r.f32() }; break;
       case S.Container: m = { t, x: r.i16(), y: r.i16(), z: r.i16(), slots: readSlots(r) }; break;
+      case S.Mode: { const f = r.u8(); m = { t, spectator: !!(f & 1), paused: !!(f & 2) }; break; }
+      case S.Journal: { const ids: string[] = []; const fresh: string[] = []; for (let n = r.u8(); n > 0; n--) ids.push(r.str()); for (let n = r.u8(); n > 0; n--) fresh.push(r.str()); m = { t, ids, fresh }; break; }
+      case S.Goal: m = { t, text: r.str(), have: r.u16(), need: r.u16() }; break;
+      case S.Notice: m = { t, text: r.str() }; break;
       default: return null;
     }
     r.end();

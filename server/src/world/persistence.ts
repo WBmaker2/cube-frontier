@@ -1,7 +1,7 @@
 import type { SubDelta } from '../../../shared/src/delta';
 import type { Stack } from '../../../shared/src/protocol';
 
-export type PlayerRecord = { key: string; name: string; pos: [number, number, number]; inventory: (Stack | null)[]; stats: { hp: number; stamina: number }; lastSeen: number };
+export type PlayerRecord = { key: string; name: string; pos: [number, number, number]; inventory: (Stack | null)[]; stats: { hp: number; stamina: number }; lastSeen: number; journal?: string[]; placed?: number };
 
 export interface WorldPersist {
   migrate(): void;
@@ -56,12 +56,14 @@ export class SqlPersist implements WorldPersist {
   }
   savePlayer(p: PlayerRecord) {
     this.sql.exec('INSERT OR REPLACE INTO player (id, name, pos, inventory, stats, last_seen) VALUES (?, ?, ?, ?, ?, ?)',
-      p.key, p.name, JSON.stringify(p.pos), JSON.stringify(p.inventory), JSON.stringify(p.stats), p.lastSeen);
+      p.key, p.name, JSON.stringify(p.pos), JSON.stringify(p.inventory), JSON.stringify({ ...p.stats, journal: p.journal ?? [], placed: p.placed ?? 0 }), p.lastSeen);
   }
   loadPlayer(key: string): PlayerRecord | null {
     const r = this.sql.exec('SELECT * FROM player WHERE id = ?', key).toArray()[0];
     if (!r) return null;
-    return { key, name: String(r.name), pos: JSON.parse(String(r.pos)), inventory: JSON.parse(String(r.inventory)), stats: JSON.parse(String(r.stats)), lastSeen: Number(r.last_seen) };
+    // Journal and placed count ride in the stats JSON, so older rows (and the table) need no migration.
+    const { journal = [], placed = 0, ...stats } = JSON.parse(String(r.stats));
+    return { key, name: String(r.name), pos: JSON.parse(String(r.pos)), inventory: JSON.parse(String(r.inventory)), stats, lastSeen: Number(r.last_seen), journal, placed };
   }
   meta(key: string) { const r = this.sql.exec('SELECT value FROM world_meta WHERE key = ?', key).toArray()[0]; return r ? String(r.value) : null; }
   setMeta(key: string, value: string) { this.sql.exec('INSERT OR REPLACE INTO world_meta (key, value) VALUES (?, ?)', key, value); }

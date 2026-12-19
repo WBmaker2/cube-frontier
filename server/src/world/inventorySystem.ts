@@ -27,7 +27,8 @@ export function installInventory(core: WorldCore) {
         const near = stationsNear((x, y, z) => core.blockAt(x, y, z), Math.floor(p.pos[0]), Math.floor(p.pos[1]), Math.floor(p.pos[2]));
         const next = craft(inv(p), m.recipe, near);
         if (next) p.inventory = next.slots;
-        sendInv(core, p); // on refusal this overwrites the client's guess
+        sendInv(core, p);
+        if (next) core.hooks.onCrafted?.(p, m.recipe); // on refusal this overwrites the client's guess
         return true;
       }
       if (m.t === C.InvMove) { moveSlot(inv(p), m.from, m.to); sendInv(core, p); return true; }

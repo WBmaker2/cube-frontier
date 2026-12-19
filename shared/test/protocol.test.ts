@@ -58,6 +58,10 @@ test('server messages round trip', () => {
     { t: S.Stats, hp: 10, stamina: 7, air: 4 },
     { t: S.PlayerInfo, id: 2, name: '바위', left: false },
     { t: S.Correct, x: 1, y: 2, z: 3 },
+    { t: S.Mode, spectator: true, paused: false },
+    { t: S.Journal, ids: ['first_break', 'builder'], fresh: ['builder'] },
+    { t: S.Goal, text: '유리 30개 놓기', have: 12, need: 30 },
+    { t: S.Notice, text: '10분 뒤에 끝나요' },
   ];
   for (const m of msgs) {
     const d = decodeServer(encodeServer(m)) as any;

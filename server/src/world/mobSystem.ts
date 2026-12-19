@@ -34,12 +34,13 @@ export function installMobs(core: WorldCore): MobSystem {
   const phase = () => timeOfDay(core.now, core.epoch).phase;
   const world = makeLightQuery(core, phase);
   let mobAcc = 0, spawnAcc = 0, last = core.now;
-  const positions = (): PlayerPos[] => [...core.players.values()].map((p) => ({ id: p.slot, pos: p.pos, dead: p.dead }));
+  const positions = (): PlayerPos[] => [...core.players.values()].filter((p) => !p.spectator).map((p) => ({ id: p.slot, pos: p.pos, dead: p.dead }));
   mobs.onHit = (pid, dmg) => { const p = [...core.players.values()].find((q) => q.slot === pid); if (p) core.damage(p, dmg, 'mob'); };
 
   core.addHooks({
     onTick: () => {
       const dt = Math.min(1000, core.now - last); last = core.now;
+      if (core.paused) return; // teacher pause: mobs stand still
       mobAcc += dt; spawnAcc += dt;
       if (spawnAcc >= SPAWN_MS) { spawnAcc = 0; mobs.spawnTick(positions(), world, phase()); }
       if (mobAcc < MOB_TICK_MS) return;

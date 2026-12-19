@@ -21,6 +21,10 @@ export interface PlayerState {
   moveBudget: number; airRise: number; airMs: number;
   /** Breath under water, 0..10 (drowning, design §3.5). */
   air: number;
+  /** Owner-only spectating: hidden, no collisions, cannot change the world, takes no damage. */
+  spectator: boolean;
+  /** Explorer-journal entries unlocked in this world, and blocks placed so far (for 'builder'). */
+  journal: string[]; placed: number;
 }
 
 const DELTA_RADIUS = 8; // sub columns
@@ -38,6 +42,8 @@ export class WorldCore {
   readonly epoch: number;
   mode: GameMode; pvp: boolean;
   lastRejection: BlockReject | null = null;
+  /** Teacher pause: everyone but the owner is frozen, mobs stop, nobody takes damage. */
+  paused = false;
   private lastFlush = 0;
   /** Hooks for later systems (inventory/survival/mobs/chat). */
   hooks: {
@@ -52,6 +58,7 @@ export class WorldCore {
     onFlush?: () => void;
     onMoved?: (p: PlayerState, prevY: number) => void;
     onDeath?: (p: PlayerState, cause: string) => void;
+    onCrafted?: (p: PlayerState, recipeId: string) => void;
   } = {};
 
   /** Adds a system's hooks on top of existing ones: onMessage stops at the first handler that returns true, canPlace needs every system to agree, the rest all run. */
@@ -69,6 +76,7 @@ export class WorldCore {
       onFlush: both('onFlush') ? () => { prev.onFlush!(); h.onFlush!(); } : prev.onFlush ?? h.onFlush,
       onMoved: both('onMoved') ? (p, y) => { prev.onMoved!(p, y); h.onMoved!(p, y); } : prev.onMoved ?? h.onMoved,
       onDeath: both('onDeath') ? (p, c) => { prev.onDeath!(p, c); h.onDeath!(p, c); } : prev.onDeath ?? h.onDeath,
+      onCrafted: both('onCrafted') ? (p, r) => { prev.onCrafted!(p, r); h.onCrafted!(p, r); } : prev.onCrafted ?? h.onCrafted,
     };
   }
 
@@ -116,16 +124,18 @@ export class WorldCore {
       sentCols: new Set(), badMsgs: 0, lastChatAt: 0,
       inventory: rec?.inventory ?? [], stats: rec?.stats ?? { hp: 10, stamina: 10 },
       dead: false, fallPeak: null, mudMs: 0, lastHitAt: 0, mutedUntil: who.mutedUntil ?? 0,
-      moveBudget: 0, airRise: 0, airMs: 0, air: 10,
+      moveBudget: 0, airRise: 0, airMs: 0, air: 10, spectator: false,
+      journal: rec?.journal ?? [], placed: rec?.placed ?? 0,
     };
     this.players.set(conn.id, p);
     this.resetMovement(p);
     this.send(p, { t: S.Welcome, seed: this.init.seed, playerId: slot, spawn: p.pos, epoch: this.epoch, now: this.now, pvp: this.pvp, mode: this.mode === 'creative' ? 1 : 0, isOwner });
     for (const o of this.players.values()) {
       if (o === p) continue;
-      this.send(p, { t: S.PlayerInfo, id: o.slot, name: o.nickname, left: false });
+      if (!o.spectator) this.send(p, { t: S.PlayerInfo, id: o.slot, name: o.nickname, left: false });
       this.send(o, { t: S.PlayerInfo, id: p.slot, name: p.nickname, left: false });
     }
+    if (this.paused) this.sendMode(p);
     this.hooks.onJoin?.(p);
     this.sendNearbyDeltas(p);
     return 'ok';
@@ -145,7 +155,7 @@ export class WorldCore {
   }
 
   savePlayer(p: PlayerState) {
-    const rec: PlayerRecord = { key: p.key, name: p.nickname, pos: p.pos, inventory: p.inventory, stats: p.stats, lastSeen: this.now };
+    const rec: PlayerRecord = { key: p.key, name: p.nickname, pos: p.pos, inventory: p.inventory, stats: p.stats, lastSeen: this.now, journal: p.journal, placed: p.placed };
     this.init.persist.savePlayer(rec);
   }
 
@@ -167,6 +177,7 @@ export class WorldCore {
     }
     if (m.t === C.Respawn) { this.respawn(p); return; }
     if (p.dead && m.t !== C.Chat) return;
+    if (this.blocked(p, m)) return;
     if (this.hooks.onMessage?.(p, m)) return;
     switch (m.t) {
       case C.Move: this.onMove(p, m); break;
@@ -175,8 +186,46 @@ export class WorldCore {
     }
   }
 
+  /** Spectators and (during a pause) everyone but the owner may not change the world. Returns true when the message was refused. */
+  private blocked(p: PlayerState, m: ClientMsg): boolean {
+    const frozen = this.paused && !p.isOwner;
+    if (frozen && m.t === C.Move) {
+      if (Math.abs(m.x - p.pos[0]) + Math.abs(m.y - p.pos[1]) + Math.abs(m.z - p.pos[2]) > 0.01) this.send(p, { t: S.Correct, x: p.pos[0], y: p.pos[1], z: p.pos[2] });
+      p.lastMoveAt = this.now;
+      return true;
+    }
+    if (!frozen && !p.spectator) return false;
+    const acts = m.t === C.BlockReq || m.t === C.Attack || m.t === C.Use || m.t === C.Eat || (p.spectator && m.t === C.Craft);
+    if (acts && m.t === C.BlockReq) this.reject(p, 'PAUSED', m);
+    return acts;
+  }
+
+  setSpectator(p: PlayerState, on: boolean) {
+    if (p.spectator === on) return;
+    p.spectator = on;
+    for (const o of this.players.values()) if (o !== p) this.send(o, { t: S.PlayerInfo, id: p.slot, name: p.nickname, left: on });
+    if (!on) this.settle(p);
+    this.resetMovement(p);
+    this.sendMode(p);
+  }
+  setPaused(on: boolean) {
+    this.paused = on;
+    for (const p of this.players.values()) { this.resetMovement(p); this.sendMode(p); }
+  }
+  sendMode(p: PlayerState) { this.send(p, { t: S.Mode, spectator: p.spectator, paused: this.paused && !p.isOwner }); }
+
+  /** Moves a player out of any wall and down onto the ground, with no fall damage (used after spectating). */
+  private settle(p: PlayerState) {
+    const [x, , z] = p.pos;
+    let y = Math.max(1, Math.floor(p.pos[1]));
+    while (y < 127 && this.insideWall(x, y, z)) y++;
+    while (y > 0 && !this.onGround([x, y, z])) y--;
+    p.pos = [x, y, z]; p.fallPeak = null; p.airRise = 0; p.airMs = 0;
+    this.send(p, { t: S.Correct, x, y, z });
+  }
+
   /** Walking speed with a 20 % margin; the budget refills with real time, so sending more messages buys nothing. */
-  private moveRate(p: PlayerState) { return (this.mode === 'creative' ? 10 : this.allowSprint(p) ? 5.6 : 4.3) * MOVE_MARGIN; }
+  private moveRate(p: PlayerState) { return (this.mode === 'creative' || p.spectator ? 10 : this.allowSprint(p) ? 5.6 : 4.3) * MOVE_MARGIN; }
   private resetMovement(p: PlayerState) { p.moveBudget = this.moveRate(p) + 0.5; p.airRise = 0; p.airMs = 0; p.lastMoveAt = this.now; }
   private climbable(x: number, y: number, z: number) { const b = this.inWorldBlock(Math.floor(x), Math.floor(y + 0.05), Math.floor(z)); return b === Block.Water || b === Block.Ladder; }
   /** Server-derived ground: a solid block under any corner of the feet, or water/ladder at the feet. */
@@ -198,6 +247,15 @@ export class WorldCore {
     const survival = this.mode !== 'creative';
     const horiz = Math.hypot(m.x - p.pos[0], m.z - p.pos[2]);
     const up = m.y - p.pos[1];
+    if (p.spectator) {
+      // No wall or flight checks while spectating; only speed and the world's height.
+      if (horiz > p.moveBudget || m.y < -1 || m.y > 200 || Math.abs(up) > 10 * MOVE_MARGIN * Math.max(elapsed, 0.05) + 1.5) { this.send(p, { t: S.Correct, x: p.pos[0], y: p.pos[1], z: p.pos[2] }); return; }
+      p.moveBudget -= horiz;
+      const oldCol = `${p.pos[0] >> 4},${p.pos[2] >> 4}`;
+      p.pos = [m.x, m.y, m.z]; p.yaw = m.yaw; p.pitch = m.pitch; p.flags = m.flags;
+      if (`${m.x >> 4},${m.z >> 4}` !== oldCol) this.sendNearbyDeltas(p);
+      return;
+    }
     const wasGrounded = this.onGround(p.pos);
     if (wasGrounded) { p.airRise = 0; p.airMs = 0; }
     let bad = horiz > p.moveBudget || m.y < -1 || m.y > 200
@@ -311,7 +369,7 @@ export class WorldCore {
       this.init.persist.flush();
     }
     for (const p of this.players.values()) this.sendNearbyDeltas(p);
-    const list = [...this.players.values()].map((p) => ({ id: p.slot, x: p.pos[0], y: p.pos[1], z: p.pos[2], yaw: p.yaw }));
+    const list = [...this.players.values()].filter((p) => !p.spectator).map((p) => ({ id: p.slot, x: p.pos[0], y: p.pos[1], z: p.pos[2], yaw: p.yaw }));
     if (list.length > 1) this.broadcast({ t: S.Players, list });
     this.hooks.onTick?.();
   }
@@ -332,7 +390,7 @@ export class WorldCore {
   allowSprint(p: PlayerState) { return p.stats.stamina > 0; }
   /** Applies damage (survival only). At 0 hp the player dies: hooks.onDeath runs, then the player waits for Respawn. */
   damage(p: PlayerState, n: number, cause: string) {
-    if (p.dead || n <= 0 || this.mode === 'creative') return;
+    if (p.dead || n <= 0 || this.mode === 'creative' || p.spectator || this.paused) return;
     p.stats.hp = Math.max(0, p.stats.hp - n);
     if (p.stats.hp <= 0) { p.dead = true; this.hooks.onDeath?.(p, cause); }
     this.sendStats(p);

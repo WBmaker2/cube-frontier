@@ -33,6 +33,10 @@ export class MobSystem {
   count() { return this.mobs.size; }
   all() { return [...this.mobs.values()]; }
   get(id: number) { return this.mobs.get(id); }
+  /** Creatures of a kind within r blocks of pos (any kind when omitted). */
+  near(pos: readonly number[], r: number, kind?: Mob): MobState[] {
+    return [...this.mobs.values()].filter((m) => (kind == null || m.kind === kind) && Math.hypot(m.pos[0] - pos[0], m.pos[1] - pos[1], m.pos[2] - pos[2]) <= r);
+  }
   add(kind: Mob, pos: [number, number, number]): number {
     const id = this.nextId++; if (this.nextId > 65000) this.nextId = 1;
     this.mobs.set(id, { id, kind, pos: [...pos], yaw: 0, hp: MOBS[kind].hp, dir: [0, 0], wanderMs: 0, cooldown: 0, glowMs: 0, nearGlow: false, aggro: null });
