@@ -2,7 +2,7 @@
 // and ALLOWED_ORIGIN=http://localhost:4173, plus `vite preview` of the client build on :4173.
 // Run: npx tsx admin/test/smoke.spec.ts <password> [chrome path]
 import { chromium } from 'playwright-core';
-import { decodeServer, S } from '../../shared/src/protocol';
+import { decodeServer, S, wsQuery } from '../../shared/src/protocol';
 
 const API = 'http://127.0.0.1:8787', PAGE = 'http://localhost:4173/admin.html', ORIGIN = 'http://localhost:4173';
 const password = process.argv[2] ?? '';
@@ -15,7 +15,7 @@ const a = await post('/api/players', { nickname: '관리테스트' + Math.floor(
 const w = await post('/api/worlds', { name: '스모크 섬 ' + Date.now() % 1000, mode: 'survival' }, a.token);
 const b = await post('/api/players', { nickname: '친구테스트' + Math.floor(Math.random() * 900 + 100) });
 await post('/api/worlds/join', { inviteCode: w.inviteCode }, b.token);
-const ws = new WebSocket(`${API.replace('http', 'ws')}/ws/${w.worldId}?token=${b.token}`, { headers: { origin: ORIGIN } } as any);
+const ws = new WebSocket(`${API.replace('http', 'ws')}/ws/${w.worldId}?${wsQuery(b.token)}`, { headers: { origin: ORIGIN } } as any);
 await new Promise((r) => { ws.onopen = r; setTimeout(r, 3000); });
 await new Promise((r) => setTimeout(r, 500));
 const rep = await post('/api/reports', { worldId: w.worldId, targetPlayerId: 1, reason: '스모크 테스트' }, a.token);
@@ -48,7 +48,7 @@ await new Promise((r) => setTimeout(r, 1000));
 check(ws.readyState >= 2, 'player inside the locked world was disconnected (server sent close)');
 const refusal = await new Promise<string>((res) => {
   // Refusals arrive as S.Error over an accepted socket (browsers cannot read a failed upgrade's body).
-  const rs = new WebSocket(`${API.replace('http', 'ws')}/ws/${w.worldId}?token=${b.token}`, { headers: { Origin: ORIGIN } } as any);
+  const rs = new WebSocket(`${API.replace('http', 'ws')}/ws/${w.worldId}?${wsQuery(b.token)}`, { headers: { Origin: ORIGIN } } as any);
   rs.binaryType = 'arraybuffer';
   rs.onmessage = (e) => { const m = decodeServer(e.data as ArrayBuffer); if (m && m.t === S.Error) res(m.code); };
   rs.onclose = () => res('CLOSED'); rs.onerror = () => res('ERR');

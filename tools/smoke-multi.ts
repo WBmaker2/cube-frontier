@@ -1,5 +1,5 @@
 // Two-client smoke test against a running server (wrangler dev). Usage: npx tsx tools/smoke-multi.ts [http://127.0.0.1:8787]
-import { C, S, encodeClient, decodeServer, type ServerMsg } from '../shared/src/protocol';
+import { C, S, encodeClient, decodeServer, wsQuery, type ServerMsg } from '../shared/src/protocol';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:8787';
 const origin = process.env.ORIGIN ?? 'http://localhost:5173';
@@ -8,7 +8,7 @@ async function post(path: string, body: unknown, token?: string) {
   return r.json() as Promise<any>;
 }
 function connect(worldId: string, token: string) {
-  const ws = new WebSocket(`${base.replace('http', 'ws')}/ws/${worldId}?token=${token}`, { headers: { origin } } as any);
+  const ws = new WebSocket(`${base.replace('http', 'ws')}/ws/${worldId}?${wsQuery(token)}`, { headers: { origin } } as any);
   ws.binaryType = 'arraybuffer';
   const got: ServerMsg[] = [];
   ws.onmessage = (e) => { const m = decodeServer(e.data as ArrayBuffer); if (m) got.push(m); };

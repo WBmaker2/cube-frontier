@@ -3,6 +3,7 @@ import { Block, BLOCKS } from '@shared/blocks';
 import type { Game, GameBackend } from './game';
 import type { LocalDb } from '../save/localDb';
 import type { Action } from '../player/input';
+import { saveOnHide } from './saveOnHide';
 
 const HOTBAR_BLOCKS: Block[] = [Block.Dirt, Block.Greystone, Block.SilverBirchPlank, Block.RedMaplePlank, Block.Glass, Block.Glowstone, Block.Cobble, Block.Wool];
 
@@ -13,7 +14,11 @@ export class SingleBackend implements GameBackend {
   private saveTimer = 0;
   private start = Date.now();
   game!: Game;
-  constructor(private worldId: string, private db: LocalDb | null, private onStorageLost: () => void = () => {}) {}
+  private offHide: () => void;
+  constructor(private worldId: string, private db: LocalDb | null, private onStorageLost: () => void = () => {}) {
+    // edits since the last 5 s save would be lost when a tab closes or a Chromebook lid shuts
+    this.offHide = typeof document === 'undefined' ? () => {} : saveOnHide(() => { if (this.game) void this.flush(); });
+  }
 
   /** IndexedDB can be cleared or closed mid-game (another tab, quota, policy): stop saving and warn once. */
   private lose() { if (!this.db) return; this.db = null; this.onStorageLost(); }
@@ -66,5 +71,5 @@ export class SingleBackend implements GameBackend {
     try { return (await this.db.loadSub(this.worldId, cx, cy, cz)) ?? data; } catch { this.lose(); return data; }
   }
 
-  dispose() { void this.flush(); }
+  dispose() { this.offHide(); void this.flush(); }
 }

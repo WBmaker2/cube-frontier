@@ -41,6 +41,8 @@ export class Game {
   running = false;
   private raf = 0;
   onFrame: (dt: number) => void = () => {};
+  /** Menu key (Esc by default); `free` is false when a panel or the pause card already had the keyboard. */
+  onMenu: ((free: boolean) => void) | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement, public backend: GameBackend, private opts: GameOptions) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
@@ -67,15 +69,21 @@ export class Game {
       onBreakStart: () => { if (this.backend.tryAttack?.(this)) return; this.player.breaking = true; },
       onBreakEnd: () => { this.player.breaking = false; },
       onPlace: () => this.player.place(),
-      onAction: (a) => this.backend.onAction?.(this, a),
+      onAction: (a) => {
+        // free = nothing (panel, chat, pause) had the keyboard before this key
+        const free = this.input.enabled;
+        this.backend.onAction?.(this, a);
+        if (a === 'menu') this.onMenu?.(free);
+      },
       onHotbar: (i) => this.backend.onHotbar?.(i),
       onHotbarScroll: (d) => this.backend.onHotbarScroll?.(d),
     });
     this.input.sensitivity = opts.sensitivity;
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', this.onResize);
   }
 
+  private onResize = () => this.resize();
   resize() {
     const w = innerWidth, h = innerHeight;
     this.renderer.setSize(w, h, false);
@@ -110,7 +118,24 @@ export class Game {
   /** Short camera shake when hurt (can be turned off in settings). */
   shake() { if (this.shakeEnabled) this.shakeT = 0.25; }
 
-  stop() { this.running = false; cancelAnimationFrame(this.raf); this.backend.dispose?.(); }
+  private disposed = false;
+  /** Ends this game for good: loop, backend, input listeners, workers and GPU memory. Safe to call twice. */
+  stop() {
+    this.running = false; cancelAnimationFrame(this.raf);
+    if (this.disposed) return;
+    this.disposed = true;
+    this.backend.dispose?.();
+    this.input.destroy();
+    window.removeEventListener('resize', this.onResize);
+    this.world.dispose();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose?.();
+      for (const mat of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) mat.dispose();
+    });
+    this.renderer.dispose();
+  }
+  get isDisposed() { return this.disposed; }
 
   private frame(dt: number) {
     const inp = this.input.move(this.player.fly);

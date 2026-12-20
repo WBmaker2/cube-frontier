@@ -44,12 +44,25 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
         ui.append(holder);
         showSettings(holder, () => { holder.remove(); const ns = loadSettings(); applySettings(game, ns); setTouch(touchWanted(ns)); }, game);
       } }, '설정'),
-      h('button', { class: 'btn alt', onclick: () => { closePause(); setTouch(false); opts.leave(); } }, '나가기')));
+      h('button', { class: 'btn alt', onclick: () => { dispose(); opts.leave(); } }, '나가기')));
     ui.append(pause);
   };
-  document.addEventListener('pointerlockchange', () => {
+  const onLock = () => {
     // lost the lock while playing (Esc) and no panel/chat has taken over → pause
     if (!document.pointerLockElement && game.input.mode !== 'drag' && game.input.enabled && game.running) openPause();
-  });
-  return { openPause, closePause, setTouch };
+  };
+  document.addEventListener('pointerlockchange', onLock);
+  // Esc also works without pointer lock ('drag' mode, touch keyboards): open the pause card, or close it again
+  game.onMenu = (free) => {
+    // with pointer lock the same Esc also fires pointerlockchange; only lock-free modes close the card with Esc
+    const lockFree = !!touch || game.input.mode === 'drag';
+    if (pause) { if (lockFree && !ui.querySelector('.pause-settings')) closePause(); }
+    else if (free && game.running) openPause();
+  };
+  const dispose = () => {
+    document.removeEventListener('pointerlockchange', onLock);
+    game.onMenu = null;
+    closePause(); setTouch(false);
+  };
+  return { openPause, closePause, setTouch, dispose, get paused() { return !!pause; } };
 }

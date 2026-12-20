@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '../../shared/src/protocol';
 import type { Env } from './env';
 import { json, originAllowed } from './http';
 
@@ -74,6 +75,8 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
     if (p.startsWith('/ws/')) {
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       if (!originAllowed(req, env)) return new Response('forbidden', { status: 403 });
+      // an open tab from before a deploy speaks the old protocol: tell it to reload instead of misreading messages
+      if (url.searchParams.get('v') !== String(PROTOCOL_VERSION)) return wsDeps.refuse('OUTDATED');
       const worldId = p.slice(4);
       if (!/^[a-f0-9]{16}$/.test(worldId)) return wsDeps.refuse('BAD_INVITE');
       const gate = await lobby.usageGate();

@@ -13,6 +13,7 @@ export const ERROR_TEXT: Record<string, string> = {
   LIMIT_PER_PLAYER: '월드는 한 사람당 3개까지 만들 수 있어요.', LIMIT_TOTAL: '서버에 월드가 가득 찼어요. 관리자에게 문의하세요.',
   BAD_INVITE: '초대 코드가 맞지 않아요.', BAD_TOKEN: '계정 정보가 맞지 않아요. 복구 단어로 되찾아 주세요.', NOT_FOUND: '그 복구 단어로 된 계정이 없어요.',
   REPLACED: '다른 탭이나 기기에서 같은 계정으로 들어왔어요. 이 화면은 연결을 끊었어요.',
+  OUTDATED: '게임이 새 버전으로 바뀌었어요. 페이지를 새로고침해 주세요.',
   RESTORED: '관리자가 월드를 백업으로 되돌렸어요. 다시 들어와 주세요.',
   WORLD_FULL: '월드가 가득 찼어요 (최대 15명). 잠시 뒤에 다시 들어와 주세요.', BANNED: '이 계정은 이용이 제한되었어요.', MAINTENANCE: '지금은 점검 중이에요.',
   NOT_MEMBER: '이 월드의 멤버가 아니에요.', TARGET_GONE: '그 친구가 지금 월드에 없어서 신고할 수 없어요.',

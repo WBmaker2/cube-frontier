@@ -27,15 +27,28 @@ export class Input {
   private dragging: { x: number; y: number; moved: boolean; t: number } | null = null;
   enabled = true;
 
+  private off: (() => void)[] = [];
+
   constructor(private el: HTMLElement, public mode: InputMode, private ev: InputEvents) {
-    window.addEventListener('keydown', (e) => this.key(e, true));
-    window.addEventListener('keyup', (e) => this.key(e, false));
-    window.addEventListener('blur', () => this.down.clear());
-    el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (this.enabled && this.mode !== 'drag') this.ev.onPlace(); });
-    el.addEventListener('mousedown', (e) => this.mouseDown(e));
-    window.addEventListener('mouseup', (e) => this.mouseUp(e));
-    window.addEventListener('mousemove', (e) => this.mouseMove(e));
-    el.addEventListener('wheel', (e) => this.ev.onHotbarScroll(e.deltaY > 0 ? 1 : -1), { passive: true });
+    const on = <K extends string>(t: EventTarget, type: K, fn: (e: any) => void, o?: AddEventListenerOptions) => {
+      t.addEventListener(type, fn, o); this.off.push(() => t.removeEventListener(type, fn, o));
+    };
+    on(window, 'keydown', (e: KeyboardEvent) => this.key(e, true));
+    on(window, 'keyup', (e: KeyboardEvent) => this.key(e, false));
+    on(window, 'blur', () => this.down.clear());
+    on(el, 'contextmenu', (e: MouseEvent) => { e.preventDefault(); if (this.enabled && this.mode !== 'drag') this.ev.onPlace(); });
+    on(el, 'mousedown', (e: MouseEvent) => this.mouseDown(e));
+    on(window, 'mouseup', (e: MouseEvent) => this.mouseUp(e));
+    on(window, 'mousemove', (e: MouseEvent) => this.mouseMove(e));
+    on(el, 'wheel', (e: WheelEvent) => this.ev.onHotbarScroll(e.deltaY > 0 ? 1 : -1), { passive: true });
+  }
+
+  /** Removes every listener (the canvas is reused by the next game). */
+  destroy() {
+    for (const f of this.off) f();
+    this.off = [];
+    if (this.pressTimer != null) clearTimeout(this.pressTimer);
+    this.down.clear(); this.enabled = false;
   }
 
   get locked() { return document.pointerLockElement === this.el; }

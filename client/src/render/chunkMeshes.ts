@@ -99,4 +99,13 @@ export class ChunkMeshes {
   }
 
   get count() { return this.meshes.size; }
+
+  /** Frees every mesh, both materials and their textures. */
+  dispose() {
+    for (const k of [...this.meshes.keys()]) this.remove(k);
+    for (const m of [this.opaqueMat, this.transMat]) {
+      for (const u of Object.values(m.uniforms)) if (u.value instanceof THREE.Texture) u.value.dispose();
+      m.dispose();
+    }
+  }
 }

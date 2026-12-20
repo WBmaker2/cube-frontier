@@ -1,6 +1,6 @@
 import { h, clear } from '../ui/dom';
 import { ENV, serverWsUrl } from '../config';
-import { S } from '@shared/protocol';
+import { S, wsQuery } from '@shared/protocol';
 import { NetClient } from '../net/netClient';
 import { MultiBackend } from './multiBackend';
 import { Game } from './game';
@@ -17,7 +17,7 @@ export async function startMulti(worldId: string, acc: Account, back: () => void
   clear(ui);
   const msg = h('p', {}, '월드에 들어가는 중…');
   ui.append(h('div', { class: 'screen' }, h('div', { class: 'card' }, msg, h('button', { class: 'btn alt', onclick: () => { net.close(); back(); } }, '취소'))));
-  const net = new NetClient({ url: `${serverWsUrl(ENV)}/ws/${worldId}?token=${encodeURIComponent(acc.token)}` });
+  const net = new NetClient({ url: `${serverWsUrl(ENV)}/ws/${worldId}?${wsQuery(acc.token)}` });
   const backend = new MultiBackend(net);
   let game: Game | null = null;
   let hud: Hud | null = null;
@@ -26,7 +26,9 @@ export async function startMulti(worldId: string, acc: Account, back: () => void
     const text = errorText(code);
     if (game) { game.stop(); game = null; }
     clear(ui);
-    ui.append(h('div', { class: 'screen' }, h('div', { class: 'card' }, h('p', {}, text), h('button', { class: 'btn', onclick: back }, '돌아가기'))));
+    ui.append(h('div', { class: 'screen' }, h('div', { class: 'card', role: 'alertdialog' }, h('p', {}, text),
+      code === 'OUTDATED' ? h('button', { class: 'btn', onclick: () => location.reload() }, '새로고침') : null,
+      h('button', { class: code === 'OUTDATED' ? 'btn alt' : 'btn', onclick: back }, '돌아가기'))));
   });
   net.on(S.Welcome, async (w) => {
     backend.setClock(w.now, w.epoch);

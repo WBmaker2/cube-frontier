@@ -79,4 +79,11 @@ export class WorldView {
       this.meshes.set(k, cx, cy, cz, res.opaque, res.transparent);
     });
   }
+
+  /** Ends the world: stops the workers and frees GPU memory. */
+  dispose() {
+    this.genPool.terminate(); this.meshPool.terminate();
+    this.meshes.dispose();
+    this.dirty.clear(); this.meshing.clear();
+  }
 }

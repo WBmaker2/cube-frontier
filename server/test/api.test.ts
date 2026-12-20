@@ -3,6 +3,7 @@ import { apiRoute } from '../src/api';
 import { LobbyCore } from '../src/lobby/LobbyCore';
 import { sqlShim } from './sqlShim';
 import { refusals } from './wsRefusal';
+import { PROTOCOL_VERSION } from '../../shared/src/protocol';
 import { S } from '../../shared/src/protocol';
 
 addRoute(apiRoute);
@@ -55,7 +56,7 @@ test('create player → create world → list → websocket forwarded with ident
   expect(worldCalls.some((c) => c.url.endsWith('/init'))).toBe(true);
   const list = await (await handleRequest(get('/api/worlds', p.token), e)).json() as any;
   expect(list.worlds[0].name).toBe('마을');
-  const ws = await handleRequest(get(`/ws/${w.worldId}?token=${p.token}`, undefined, { Upgrade: 'websocket' }), e);
+  const ws = await handleRequest(get(`/ws/${w.worldId}?token=${p.token}&v=${PROTOCOL_VERSION}`, undefined, { Upgrade: 'websocket' }), e);
   expect(await ws.text()).toBe('upgraded');
   const fwd = worldCalls.find((c) => c.url.endsWith('/ws'))!;
   expect(fwd.headers.get('X-Nickname')).toBe(encodeURIComponent('바위토끼'));
@@ -74,7 +75,7 @@ test('websocket for a non-member is refused before reaching the world', async ()
   const w = await (await handleRequest(post('/api/worlds', { name: 'x', mode: 'survival' }, o.token), e)).json() as any;
   const g = await (await handleRequest(post('/api/players', { nickname: '손님' }), e)).json() as any;
   refusals.length = 0;
-  const r = await handleRequest(get(`/ws/${w.worldId}?token=${g.token}`, undefined, { Upgrade: 'websocket' }), e);
+  const r = await handleRequest(get(`/ws/${w.worldId}?token=${g.token}&v=${PROTOCOL_VERSION}`, undefined, { Upgrade: 'websocket' }), e);
   expect(await r.text()).toBe('refused-socket');
   expect(refusals[0].sent).toEqual([{ t: S.Error, code: 'BAD_INVITE' }]);
   expect(refusals[0].closed?.code).toBe(4003);
@@ -86,8 +87,17 @@ test('websocket refused for quota tells the player QUOTA over the socket', async
   const base = e.LOBBY.get();
   e.LOBBY.get = () => ({ ...base, usageGate: async () => 'block' });
   refusals.length = 0;
-  await handleRequest(get('/ws/0123456789abcdef?token=x', undefined, { Upgrade: 'websocket' }), e);
+  await handleRequest(get(`/ws/0123456789abcdef?token=x&v=${PROTOCOL_VERSION}`, undefined, { Upgrade: 'websocket' }), e);
   expect(refusals[0].sent).toEqual([{ t: S.Error, code: 'QUOTA' }]);
+});
+
+test('a tab with an old or missing protocol version is told OUTDATED and not let in', async () => {
+  const { e } = env();
+  for (const q of ['token=x', `token=x&v=${PROTOCOL_VERSION - 1}`]) {
+    refusals.length = 0;
+    await handleRequest(get(`/ws/0123456789abcdef?${q}`, undefined, { Upgrade: 'websocket' }), e);
+    expect(refusals[0].sent).toEqual([{ t: S.Error, code: 'OUTDATED' }]);
+  }
 });
 
 test('API without a token is 401', async () => {
@@ -127,7 +137,7 @@ test('usage counts every Durable Object call an API request makes, plus the reco
   recorded.length = 0;
   const w = (await (await handleRequest(get('/api/worlds', p.token), e)).json() as any).worlds[0];
   recorded.length = 0;
-  await handleRequest(get(`/ws/${w.worldId}?token=${p.token}`, undefined, { Upgrade: 'websocket' }), e);
+  await handleRequest(get(`/ws/${w.worldId}?token=${p.token}&v=${PROTOCOL_VERSION}`, undefined, { Upgrade: 'websocket' }), e);
   // usageGate + authorizeWs + world /ws + record
   expect(recorded).toEqual([4]);
 });

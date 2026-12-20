@@ -2,7 +2,14 @@
 export enum C { Move = 1, BlockReq = 2, Craft = 3, InvMove = 4, Chat = 5, Hello = 6, Attack = 7, Owner = 8, Use = 9, Eat = 10, Respawn = 11 }
 export enum S { Welcome = 101, SubDelta = 102, Players = 103, BlockSet = 104, Mobs = 105, Time = 106, Inv = 107, Chat = 108, Error = 109, Stats = 110, PlayerInfo = 111, Correct = 112, Container = 113, Mode = 114, Journal = 115, Goal = 116, Notice = 117 }
 
-export type ErrorCode = 'WORLD_FULL' | 'BAD_INVITE' | 'BANNED' | 'MAINTENANCE' | 'QUOTA' | 'ARCHIVED' | 'BAD_TOKEN' | 'KICKED' | 'LOCKED';
+export type ErrorCode = 'WORLD_FULL' | 'BAD_INVITE' | 'BANNED' | 'MAINTENANCE' | 'QUOTA' | 'ARCHIVED' | 'BAD_TOKEN' | 'KICKED' | 'LOCKED' | 'OUTDATED';
+/**
+ * Bump whenever a message is added or its layout changes. The client sends it as `v=` when joining;
+ * a tab still running an older build is refused with OUTDATED and asked to reload.
+ */
+export const PROTOCOL_VERSION = 2;
+/** Query string that joins a world: token plus protocol version. */
+export const wsQuery = (token: string) => `token=${encodeURIComponent(token)}&v=${PROTOCOL_VERSION}`;
 export const MAX_CLIENT_MSG = 1024;
 export const MAX_CHAT = 200;
 
