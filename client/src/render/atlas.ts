@@ -122,3 +122,38 @@ export async function loadAtlas(base: string): Promise<{ meta: AtlasMeta; image:
   const a = proceduralAtlas();
   return { meta: a.meta, image: new ImageData(a.pixels, a.meta.size, a.meta.size) };
 }
+
+/**
+ * One averaged colour per atlas tile (a tiles×tiles RGBA image). Far-away faces fade to this colour so
+ * 16×16 pixel textures do not shimmer or sparkle when many texels fall into one screen pixel.
+ * RGB is averaged over the visible (alpha ≥ 128) texels. Alpha says whether the tile may turn solid in the
+ * distance: 255 for cut-out tiles that are mostly filled (leaves, every opaque tile), 0 for see-through ones
+ * (glass with a thin frame, half-transparent water), which keep their own alpha at any distance.
+ */
+export function averageTiles(px: ArrayLike<number>, size: number, tile: number): Uint8Array {
+  const n = size / tile, out = new Uint8Array(n * n * 4);
+  for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) {
+    let r = 0, g = 0, b = 0, vis = 0, partial = false;
+    for (let y = 0; y < tile; y++) for (let x = 0; x < tile; x++) {
+      const o = ((ty * tile + y) * size + tx * tile + x) * 4, a = px[o + 3];
+      if (a > 16 && a < 240) partial = true;
+      if (a < 128) continue;
+      r += px[o]; g += px[o + 1]; b += px[o + 2]; vis++;
+    }
+    const o = (ty * n + tx) * 4;
+    if (vis) { out[o] = Math.round(r / vis); out[o + 1] = Math.round(g / vis); out[o + 2] = Math.round(b / vis); }
+    out[o + 3] = !partial && vis * 2 >= tile * tile ? 255 : 0;
+  }
+  return out;
+}
+
+/** Reads an atlas image's pixels (Image/ImageBitmap via a canvas, or ImageData as is). Null where no 2D canvas exists. */
+export function atlasPixels(img: TexImageSource | ImageData, size: number): ArrayLike<number> | null {
+  if (img instanceof ImageData) return img.data;
+  try {
+    const c = document.createElement('canvas'); c.width = size; c.height = size;
+    const ctx = c.getContext('2d', { willReadFrequently: true }); if (!ctx) return null;
+    ctx.drawImage(img as CanvasImageSource, 0, 0, size, size);
+    return ctx.getImageData(0, 0, size, size).data;
+  } catch { return null; }
+}
