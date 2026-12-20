@@ -58,6 +58,8 @@ export class RemotePlayers {
     }
   }
   names() { return [...this.players.values()].map((p) => p.name); }
+  /** Where the other players are now (only those already seen), for the minimap. */
+  positions() { return [...this.players.values()].filter((p) => p.obj.visible).map((p) => ({ x: p.obj.position.x, z: p.obj.position.z, name: p.name })); }
   idByName(name: string) { for (const [id, p] of this.players) if (p.name === name) return id; return null; }
   pick(o: number[], d: number[], maxDist: number): { id: number; dist: number } | null {
     let best: { id: number; dist: number } | null = null;

@@ -5,6 +5,7 @@ import { navStay } from './nav';
 import { saveScreenshot } from '../game/game';
 import { TouchControls, type TouchButton } from '../player/touch';
 import type { Hud } from './hud';
+import { helpCard, helpSections } from './helpPanel';
 
 /**
  * Shared in-game UI for single and multiplayer: applies settings, adds touch controls on touch screens,
@@ -47,7 +48,8 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
       ['왼쪽 클릭 (꾹 또는 여러 번)', '부수기'], ['오른쪽 클릭', '놓기'], ['1~8 · 휠', '물건 고르기'],
       ...(opts.touchButtons?.includes('inventory') ? [[keyLabel(k.inventory), '가방·제작'], [keyLabel(k.chat), '채팅'], [keyLabel(k.journal), '탐험 기록']] as [string, string][] : []),
       ...(opts.creative || opts.canFly?.() ? [[keyLabel(k.fly), '비행']] as [string, string][] : []),
-      [keyLabel(k.screenshot), '스크린샷'], [keyLabel(k.menu), '메뉴'],
+      ...(opts.touchButtons?.includes('inventory') ? [[keyLabel(k.map), '미니맵 크게 · 끄기']] as [string, string][] : []),
+      [keyLabel(k.screenshot), '스크린샷'], [keyLabel(k.help), '도움말'], [keyLabel(k.menu), '메뉴'],
     ];
     start = h('div', { class: 'screen start-card', role: 'button', tabindex: '0', 'aria-label': '클릭해서 시작',
       onclick: () => { hideStart(); game.input.requestLock(); },
@@ -83,7 +85,25 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
   };
   document.addEventListener('pointerlockchange', onLock);
   // Esc also works without pointer lock ('drag' mode, touch keyboards): open the pause card, or close it again
+  // Help: a corner button (and the help key) opens the guide over the game
+  let help: HTMLElement | null = null;
+  const closeHelp = () => {
+    if (!help) return;
+    help.remove(); help = null; game.input.enabled = true;
+    if (!touch && game.input.mode !== 'drag') game.input.requestLock();
+  };
+  const openHelp = () => {
+    if (help || pause) return;
+    hideStart();
+    game.input.enabled = false; document.exitPointerLock?.();
+    help = helpCard(helpSections({ keys: game.input.keys, touch: !!touch, drag: game.input.mode === 'drag', creative: !!opts.creative }), closeHelp);
+    ui.append(help);
+  };
+  const helpBtn = h('button', { class: 'helpbtn', 'aria-label': '도움말', title: `도움말 (${keyLabel(game.input.keys.help)})`, onclick: (e: MouseEvent) => { e.stopPropagation(); openHelp(); } }, '? 도움말');
+  ui.prepend(helpBtn); // under panels and cards
+  game.onHelp = (free) => { if (help) closeHelp(); else if (free) openHelp(); };
   game.onMenu = (free) => {
+    if (help) { closeHelp(); return; }
     // with pointer lock the same Esc also fires pointerlockchange; only lock-free modes close the card with Esc
     const lockFree = !!touch || game.input.mode === 'drag';
     if (pause) { if (lockFree && !ui.querySelector('.pause-settings')) closePause(); }
@@ -94,7 +114,8 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
   const dispose = () => {
     hideStart();
     document.removeEventListener('pointerlockchange', onLock);
-    game.onMenu = null;
+    game.onMenu = null; game.onHelp = null;
+    help?.remove(); help = null; helpBtn.remove();
     closePause(); setTouch(false);
   };
   return { openPause, closePause, setTouch, dispose, get paused() { return !!pause; } };
