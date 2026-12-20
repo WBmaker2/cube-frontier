@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-const DAY = new THREE.Color(0x9fd3d8), DUSK = new THREE.Color(0xe8a46a), NIGHT = new THREE.Color(0x0b1830);
+// muted, slightly grey-blue sky (eye comfort): less cyan glare by day, a soft peach dusk, a deep blue night that is not pitch black
+const DAY = new THREE.Color(0xa3c1d4), DUSK = new THREE.Color(0xd6a588), NIGHT = new THREE.Color(0x14203a);
 
 /** phase t in 0..1 of the day part / night part (design §3.5). Returns sky colour and daylight factor. */
 export function skyFor(phase: 'day' | 'night', t: number): { color: THREE.Color; daylight: number } {

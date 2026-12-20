@@ -17,3 +17,15 @@ describe('Hud air bar', () => {
     hud.destroy();
   });
 });
+
+describe('Hud hotbar taps', () => {
+  it('reports the tapped slot', () => {
+    const hud = new Hud(document.body, atlas);
+    const picked: number[] = [];
+    hud.onSelect = (i) => picked.push(i);
+    hud.setHotbar([null, null, null, null], 0);
+    hud.root.querySelectorAll('.slot')[2].dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }));
+    expect(picked).toEqual([2]);
+    hud.destroy();
+  });
+});

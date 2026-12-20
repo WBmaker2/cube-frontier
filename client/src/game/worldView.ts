@@ -23,8 +23,8 @@ export class WorldView {
   /** Applied to freshly generated terrain (server deltas, local saves). */
   transform: (cx: number, cy: number, cz: number, data: Uint8Array) => Uint8Array | Promise<Uint8Array> = (_a, _b, _c, d) => d;
 
-  constructor(private seed: number, texture: THREE.Texture, private meta: AtlasMeta, viewDist: number) {
-    this.meshes = new ChunkMeshes(texture, meta);
+  constructor(private seed: number, texture: THREE.Texture, private meta: AtlasMeta, viewDist: number, tileAverages?: Uint8Array | null) {
+    this.meshes = new ChunkMeshes(texture, meta, tileAverages);
     const cores = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
     this.genPool = new WorkerPool(() => new Worker(new URL('../world/genWorker.ts', import.meta.url), { type: 'module' }), cores);
     this.meshPool = new WorkerPool(() => new Worker(new URL('../world/meshWorker.ts', import.meta.url), { type: 'module' }), cores);

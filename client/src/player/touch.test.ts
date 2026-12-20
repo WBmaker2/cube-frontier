@@ -1,4 +1,4 @@
-import { stickVector, STICK_RADIUS } from './touch';
+import { stickVector, stickSprint, lookGesture, STICK_RADIUS, HOLD_MS, STILL_PX } from './touch';
 
 test('inside the radius the stick is proportional', () => {
   const v = stickVector(STICK_RADIUS / 2, 0);
@@ -14,4 +14,17 @@ test('a touch outside the radius is clamped to full speed in that direction', ()
 
 test('a tiny movement is a dead zone', () => {
   expect(stickVector(2, -2)).toEqual({ forward: 0, strafe: 0 });
+});
+
+test('pushing well past the edge, mostly forward, sprints; sideways or inside does not', () => {
+  expect(stickSprint(0, -STICK_RADIUS * 1.5)).toBe(true);
+  expect(stickSprint(0, -STICK_RADIUS * 0.9)).toBe(false);
+  expect(stickSprint(STICK_RADIUS * 1.5, 0)).toBe(false);
+  expect(stickSprint(0, STICK_RADIUS * 1.5)).toBe(false);
+});
+
+test('a short still touch is a tap; a long or moving one is not', () => {
+  expect(lookGesture(120, 3)).toBe('tap');
+  expect(lookGesture(HOLD_MS + 50, 3)).toBe('none');
+  expect(lookGesture(120, STILL_PX + 5)).toBe('none');
 });

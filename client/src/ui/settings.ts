@@ -55,6 +55,8 @@ export function rebindKey(keys: Record<Action, string>, action: Action, code: st
   return out;
 }
 
+export const TOUCH_HINT = '왼쪽을 끌어 이동(끝까지 밀면 달리기) · 오른쪽을 끌어 둘러보기 · 짧게 톡 놓기 · 꾹 누르면 부수기';
+
 export function touchWanted(s: Settings) {
   return s.touchControls === 'on' || (s.touchControls === 'auto' && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
 }

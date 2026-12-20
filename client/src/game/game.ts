@@ -5,7 +5,7 @@ import { WorldView } from './worldView';
 import { PlayerController, EYE } from '../player/controller';
 import { Input, type InputMode, type Action } from '../player/input';
 import { skyFor } from '../render/sky';
-import type { AtlasMeta } from '../render/atlas';
+import { averageTiles, atlasPixels, type AtlasMeta } from '../render/atlas';
 
 export interface GameBackend {
   /** Called when the player finishes mining a block. */
@@ -50,9 +50,11 @@ export class Game {
       : new THREE.Texture(opts.atlas.image as HTMLImageElement);
     tex.flipY = false;
     tex.needsUpdate = true;
-    this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist);
+    const px = atlasPixels(opts.atlas.image, opts.atlas.meta.size);
+    const avg = px ? averageTiles(px, opts.atlas.meta.size, opts.atlas.meta.tile) : null;
+    this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist, avg);
     this.scene.add(this.world.meshes.group, this.overlay);
-    this.highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)), new THREE.LineBasicMaterial({ color: 0xffd27a }));
+    this.highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)), new THREE.LineBasicMaterial({ color: 0xece3c8, transparent: true, opacity: 0.7 }));
     this.highlight.visible = false;
     this.scene.add(this.highlight);
     this.player = new PlayerController(opts.spawn, this.camera, this.world.store, {

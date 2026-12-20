@@ -71,7 +71,7 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
     else if (a === 'chat' && !panel.open) chat.openInput();
     else if (a === 'menu' && panel.open) toggle(false);
   };
-  installIngameUi(ui, game, { leave: _leave, inventory: () => toggle() });
+  installIngameUi(ui, game, { leave: _leave, hud, touchButtons: ['inventory', 'chat', 'journal'], canFly: () => b.creative && !b.spectator });
   refresh();
   game.onFrame = () => hud.setInfo([`${Math.round(game.fps)} fps · 시야 ${game.world.manager.viewDist}`, `접속 ${b.remotes.names().length + 1}명`]);
 }

@@ -13,6 +13,7 @@ const ui = document.getElementById('ui')!;
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const BASE = import.meta.env.BASE_URL;
 let diag: DiagResult | null = null;
+const coarsePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 function diagList(d: DiagResult | null) {
   if (!d) return h('ul', { class: 'diag' }, h('li', {}, '연결 상태 확인 중…'));
@@ -22,7 +23,7 @@ function diagList(d: DiagResult | null) {
     row('webgl2', d.webgl2, '3D 그래픽'),
     row('websocket', d.websocket === 'ok', '게임 서버 연결'),
     row('indexedDb', d.indexedDb, '기기 저장공간'),
-    row('pointerLock', d.pointerLock, '마우스 잠금'));
+    coarsePointer() ? null : row('pointerLock', d.pointerLock, '마우스 잠금'));
 }
 
 export function showMenu() {
@@ -46,7 +47,7 @@ async function startSingle() {
   const worldId = 'local-1';
   let meta = (await db?.loadMeta(worldId)) as { seed?: number; pos?: [number, number, number] } | null;
   if (!meta?.seed) { meta = { seed: (Math.random() * 2 ** 31) | 0 }; await db?.saveMeta(worldId, meta); }
-  const { loadSettings } = await import('./ui/settings');
+  const { loadSettings, touchWanted } = await import('./ui/settings');
   const s = loadSettings();
   const atlas = await loadAtlas(BASE);
   let hud: Hud | null = null;
@@ -60,16 +61,18 @@ async function startSingle() {
   clear(ui);
   hud = new Hud(ui, atlas);
   if (!db) hud.toast(DIAG_HELP.indexedDb, 6000);
-  else hud.toast('클릭해서 시작 · WASD 이동 · 클릭 길게 부수기 · 오른쪽 클릭 놓기 · F 비행', 6000);
+  else if (!touchWanted(s)) hud.toast('클릭해서 시작 · WASD 이동 · 클릭 길게 부수기 · 오른쪽 클릭 놓기 · F 비행', 6000);
   let lastSel = -1;
   game.onFrame = () => {
     if (backend.selected !== lastSel) { lastSel = backend.selected; hud.setHotbar(backend.hotbar(), backend.selected); }
     hud.setInfo([`${Math.round(game.fps)} fps · 시야 ${game.world.manager.viewDist}`, game.player.body.pos.map(Math.floor).join(', ')]);
   };
   const { installIngameUi } = await import('./ui/ingame');
-  installIngameUi(ui, game, { leave: () => { game.stop(); (window as any).__game = null; showMenu(); } });
+  installIngameUi(ui, game, { leave: () => { game.stop(); (window as any).__game = null; showMenu(); }, hud });
   (window as any).__game = game;
   game.start();
 }
 
+// iOS Safari ignores user-scalable=no: stop pinch-zoom so two thumbs on the controls never zoom the page
+document.addEventListener('gesturestart', (e) => e.preventDefault());
 showMenu();
