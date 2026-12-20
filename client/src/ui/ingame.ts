@@ -2,6 +2,7 @@ import { h } from './dom';
 import type { Game } from '../game/game';
 import { applySettings, loadSettings, showSettings, touchWanted, keyLabel, TOUCH_HINT } from './settings';
 import { navStay } from './nav';
+import { saveScreenshot } from '../game/game';
 import { TouchControls, type TouchButton } from '../player/touch';
 import type { Hud } from './hud';
 
@@ -23,12 +24,14 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
       place: () => { if (game.input.enabled) game.player.place(); },
       action: (a) => game.backend.onAction?.(game, a),
       menu: () => openPause(),
+      screenshot: () => { if (game.input.enabled) void saveScreenshot(game); },
       canFly: () => opts.canFly?.() ?? true,
       flying: () => game.player.fly,
       toggleFly: () => { if (game.input.enabled) game.backend.onAction?.(game, 'fly'); },
     }, opts.touchButtons ?? []);
     if (!on && touch) { touch.destroy(); touch = null; }
   };
+  game.onScreenshot = () => opts.hud?.toast('스크린샷을 기기에 저장했어요 (다운로드 폴더).', 3000);
   setTouch(touchWanted(s));
   if (touch) opts.hud?.toast(TOUCH_HINT, 7000);
   else if (game.input.mode === 'drag') opts.hud?.toast('화면을 끌어 둘러보기 · 짧게 클릭 부수기 · 길게 클릭 놓기 · Esc 메뉴', 7000);
@@ -44,7 +47,7 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
       ['왼쪽 클릭 (꾹)', '부수기'], ['오른쪽 클릭', '놓기'], ['1~8 · 휠', '물건 고르기'],
       ...(opts.touchButtons?.includes('inventory') ? [[keyLabel(k.inventory), '가방·제작'], [keyLabel(k.chat), '채팅'], [keyLabel(k.journal), '탐험 기록']] as [string, string][] : []),
       ...(opts.creative || opts.canFly?.() ? [[keyLabel(k.fly), '비행']] as [string, string][] : []),
-      [keyLabel(k.menu), '메뉴'],
+      [keyLabel(k.screenshot), '스크린샷'], [keyLabel(k.menu), '메뉴'],
     ];
     start = h('div', { class: 'screen start-card', role: 'button', tabindex: '0', 'aria-label': '클릭해서 시작',
       onclick: () => { hideStart(); game.input.requestLock(); },

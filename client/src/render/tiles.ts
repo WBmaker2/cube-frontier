@@ -32,6 +32,12 @@ export const BLOCK_TILES: Partial<Record<Block, [string, string, string]>> = {
   [Block.CrystalAltar]: ['altar_top', 'altar_side', 'cobble'],
   [Block.Cobble]: ['cobble', 'cobble', 'cobble'],
   [Block.Wool]: ['wool', 'wool', 'wool'],
+  [Block.RedWool]: ['wool_red', 'wool_red', 'wool_red'],
+  [Block.YellowWool]: ['wool_yellow', 'wool_yellow', 'wool_yellow'],
+  [Block.BlueWool]: ['wool_blue', 'wool_blue', 'wool_blue'],
+  [Block.GreenWool]: ['wool_green', 'wool_green', 'wool_green'],
+  [Block.Brick]: ['brick', 'brick', 'brick'],
+  [Block.Sign]: ['birch_plank', 'sign', 'birch_plank'],
 };
 
 /** face: 0 +x, 1 -x, 2 +y (top), 3 -y (bottom), 4 +z, 5 -z */

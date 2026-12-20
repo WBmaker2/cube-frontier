@@ -1,13 +1,15 @@
 // Binary wire protocol (design §5.2). Decoders never throw: bad input → null.
-export enum C { Move = 1, BlockReq = 2, Craft = 3, InvMove = 4, Chat = 5, Hello = 6, Attack = 7, Owner = 8, Use = 9, Eat = 10, Respawn = 11 }
-export enum S { Welcome = 101, SubDelta = 102, Players = 103, BlockSet = 104, Mobs = 105, Time = 106, Inv = 107, Chat = 108, Error = 109, Stats = 110, PlayerInfo = 111, Correct = 112, Container = 113, Mode = 114, Journal = 115, Goal = 116, Notice = 117 }
+export enum C { Move = 1, BlockReq = 2, Craft = 3, InvMove = 4, Chat = 5, Hello = 6, Attack = 7, Owner = 8, Use = 9, Eat = 10, Respawn = 11, SignText = 12 }
+export enum S { Welcome = 101, SubDelta = 102, Players = 103, BlockSet = 104, Mobs = 105, Time = 106, Inv = 107, Chat = 108, Error = 109, Stats = 110, PlayerInfo = 111, Correct = 112, Container = 113, Mode = 114, Journal = 115, Goal = 116, Notice = 117, Signs = 118 }
 
 export type ErrorCode = 'WORLD_FULL' | 'BAD_INVITE' | 'BANNED' | 'MAINTENANCE' | 'QUOTA' | 'ARCHIVED' | 'BAD_TOKEN' | 'KICKED' | 'LOCKED' | 'OUTDATED';
 /**
  * Bump whenever a message is added or its layout changes. The client sends it as `v=` when joining;
  * a tab still running an older build is refused with OUTDATED and asked to reload.
  */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
+/** Longest sign text, in characters. */
+export const SIGN_MAX = 40;
 /** Query string that joins a world: token plus protocol version. */
 export const wsQuery = (token: string) => `token=${encodeURIComponent(token)}&v=${PROTOCOL_VERSION}`;
 export const MAX_CLIENT_MSG = 1024;
@@ -25,7 +27,9 @@ export type ClientMsg =
   | { t: C.Owner; cmd: string; arg: string }
   | { t: C.Use; x: number; y: number; z: number; slot: number } // open chest / take soul chest
   | { t: C.Eat; slot: number }
-  | { t: C.Respawn };
+  | { t: C.Respawn }
+  /** Writes (or clears, with '') the words on a sign block. */
+  | { t: C.SignText; x: number; y: number; z: number; text: string };
 
 export type PlayerPose = { id: number; x: number; y: number; z: number; yaw: number };
 export type MobPose = { id: number; kind: number; x: number; y: number; z: number; yaw: number; hp: number };
@@ -50,7 +54,10 @@ export type ServerMsg =
   /** Class goal; need 0 = no goal. */
   | { t: S.Goal; text: string; have: number; need: number }
   /** Teacher announcement shown as a banner. */
-  | { t: S.Notice; text: string };
+  | { t: S.Notice; text: string }
+  /** Sign words (on join: all of them; later: changes). Empty text = the sign is gone. */
+  | { t: S.Signs; list: SignInfo[] };
+export type SignInfo = { x: number; y: number; z: number; text: string };
 
 const enc = new TextEncoder();
 const dec = new TextDecoder('utf-8', { fatal: true });
@@ -123,6 +130,7 @@ export function encodeClient(m: ClientMsg): ArrayBuffer {
     case C.Use: w.i16(m.x).i16(m.y).i16(m.z).u8(m.slot); break;
     case C.Eat: w.u8(m.slot); break;
     case C.Respawn: break;
+    case C.SignText: w.i16(m.x).i16(m.y).i16(m.z).str(m.text); break;
   }
   return w.done();
 }
@@ -144,6 +152,7 @@ export function decodeClient(buf: ArrayBuffer): ClientMsg | null {
       case C.Use: m = { t, x: r.i16(), y: r.i16(), z: r.i16(), slot: r.u8() }; break;
       case C.Eat: m = { t, slot: r.u8() }; break;
       case C.Respawn: m = { t }; break;
+      case C.SignText: { const x = r.i16(), y = r.i16(), z = r.i16(), text = r.str(); if ([...text].length > SIGN_MAX) return null; m = { t, x, y, z, text }; break; }
       default: return null;
     }
     r.end();
@@ -172,6 +181,7 @@ export function encodeServer(m: ServerMsg): ArrayBuffer {
     case S.Journal: w.u8(m.ids.length); for (const id of m.ids) w.str(id); w.u8(m.fresh.length); for (const id of m.fresh) w.str(id); break;
     case S.Goal: w.str(m.text).u16(m.have).u16(m.need); break;
     case S.Notice: w.str(m.text); break;
+    case S.Signs: w.u16(m.list.length); for (const s of m.list) w.i16(s.x).i16(s.y).i16(s.z).str(s.text); break;
   }
   return w.done();
 }
@@ -198,6 +208,7 @@ export function decodeServer(buf: ArrayBuffer): ServerMsg | null {
       case S.Journal: { const ids: string[] = []; const fresh: string[] = []; for (let n = r.u8(); n > 0; n--) ids.push(r.str()); for (let n = r.u8(); n > 0; n--) fresh.push(r.str()); m = { t, ids, fresh }; break; }
       case S.Goal: m = { t, text: r.str(), have: r.u16(), need: r.u16() }; break;
       case S.Notice: m = { t, text: r.str() }; break;
+      case S.Signs: { const list: SignInfo[] = []; for (let n = r.u16(); n > 0; n--) list.push({ x: r.i16(), y: r.i16(), z: r.i16(), text: r.str() }); m = { t, list }; break; }
       default: return null;
     }
     r.end();

@@ -716,5 +716,127 @@
    }
   ],
   "station": "altar"
+ },
+ {
+  "id": "wool_red",
+  "out": {
+   "item": 31,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 30,
+    "count": 1
+   },
+   {
+    "item": 4,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "wool_yellow",
+  "out": {
+   "item": 32,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 30,
+    "count": 1
+   },
+   {
+    "item": 5,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "wool_blue",
+  "out": {
+   "item": 33,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 30,
+    "count": 1
+   },
+   {
+    "item": 7,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "wool_green",
+  "out": {
+   "item": 34,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 30,
+    "count": 1
+   },
+   {
+    "item": 12,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "brick",
+  "out": {
+   "item": 35,
+   "count": 2
+  },
+  "in": [
+   {
+    "item": 7,
+    "count": 2
+   }
+  ],
+  "station": "smelter"
+ },
+ {
+  "id": "sign_silverbirch",
+  "out": {
+   "item": 36,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "sign_redmaple",
+  "out": {
+   "item": 36,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "hand"
  }
 ]

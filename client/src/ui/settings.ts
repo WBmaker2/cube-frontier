@@ -108,7 +108,7 @@ export function applyColorFilter(el: HTMLElement, mode: ColorBlind) {
 }
 
 const ACTION_NAMES: Record<Action, string> = {
-  forward: '앞으로', back: '뒤로', left: '왼쪽', right: '오른쪽', jump: '점프', sprint: '달리기', down: '내려가기(비행)', inventory: '가방·제작', chat: '채팅', fly: '비행(창작)', menu: '메뉴·닫기', journal: '탐험 기록',
+  forward: '앞으로', back: '뒤로', left: '왼쪽', right: '오른쪽', jump: '점프', sprint: '달리기', down: '내려가기(비행)', inventory: '가방·제작', chat: '채팅', fly: '비행(창작)', menu: '메뉴·닫기', journal: '탐험 기록', screenshot: '스크린샷',
 };
 export const keyLabel = (c: string) => (c ? c.replace(/^Key/, '').replace(/^Digit/, '').replace('Control', 'Ctrl').replace('Escape', 'Esc').replace('Left', ' 왼쪽').replace('Right', ' 오른쪽') : '(없음)');
 

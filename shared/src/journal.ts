@@ -18,3 +18,12 @@ export const BUILDER_COUNT = 100;
 export const DEEP_Y = 20;
 export const FRIEND_RANGE = 3;
 export function journalTitle(id: string) { return JOURNAL.find((e) => e.id === id)?.title ?? id; }
+
+/** Suggested order for a new player: the journal doubles as a gentle tutorial. */
+export const JOURNAL_ORDER = ['first_break', 'first_tool', 'fire_hands', 'builder', 'friend', 'deep', 'crystal_cave', 'night_owl', 'altar_light', 'together'];
+/** The next entry to aim for (first locked one in the suggested order), or null when all are found. */
+export function nextJournal(ids: Iterable<string>): JournalEntry | null {
+  const have = new Set(ids);
+  const id = JOURNAL_ORDER.find((i) => !have.has(i));
+  return id ? JOURNAL.find((e) => e.id === id)! : null;
+}

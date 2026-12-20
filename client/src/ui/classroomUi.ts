@@ -1,5 +1,5 @@
 import { h, clear } from './dom';
-import { JOURNAL } from '@shared/journal';
+import { nextJournal, JOURNAL } from '@shared/journal';
 
 const NOTICE_MS = 8000;
 
@@ -45,6 +45,8 @@ export class ClassroomUi {
     clear(this.list);
     const have = new Set(ids);
     this.list.append(h('p', {}, `${have.size} / ${JOURNAL.length}개를 찾았어요.`));
+    const next = nextJournal(have);
+    if (next) this.list.append(h('p', { class: 'jnext' }, h('b', {}, '다음 목표: '), next.hint));
     for (const e of JOURNAL) {
       const got = have.has(e.id);
       this.list.append(h('div', { class: 'jentry' + (got ? ' got' : '') }, h('b', {}, got ? `✔ ${e.title}` : '？ ???'), h('span', {}, e.hint)));

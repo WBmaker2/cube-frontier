@@ -4,8 +4,11 @@ import { addItem, wearTool, blockDrop, moveSlot, normalizeSlots, takeFromSlot, t
 import { craft, stationsNear } from '../../../shared/src/recipes';
 import type { WorldCore, PlayerState } from './WorldCore';
 
-import { Block } from '../../../shared/src/blocks';
+import { Block, BLOCKS } from '../../../shared/src/blocks';
 const CREATIVE_HOTBAR = [Block.MossDirt, Block.Greystone, Block.SilverBirchPlank, Block.RedMaplePlank, Block.Glass, Block.Wool, Block.LanternShroom, Block.Cobble];
+/** Everything a creative builder can place; what is not on the hotbar waits in the bag (move it with E). */
+export const CREATIVE_PALETTE: Block[] = (Object.keys(BLOCKS).map(Number) as Block[]).filter((b) =>
+  b !== Block.Air && b !== Block.Water && b !== Block.BoilingMud && b !== Block.Deepstone && b !== Block.SoulChest);
 const MINE_MARGIN = 0.8;
 const inv = (p: PlayerState): Inventory => ({ slots: p.inventory });
 export function sendInv(core: WorldCore, p: PlayerState) { core.send(p, { t: S.Inv, slots: p.inventory }); }
@@ -19,7 +22,17 @@ export function installInventory(core: WorldCore) {
     canBreak: (p, b, slot) => core.mode === 'creative' || core.now - (lastBreak.get(p) ?? -Infinity) >= mineTimeMs(b, held(p, slot)) * MINE_MARGIN,
     onJoin: (p) => {
       p.inventory = normalizeSlots(p.inventory);
-      if (core.mode === 'creative' && p.inventory.every((s) => !s)) CREATIVE_HOTBAR.forEach((b, i) => { p.inventory[i] = { item: b, count: 64 }; });
+      if (core.mode === 'creative') {
+        if (p.inventory.every((s) => !s)) CREATIVE_HOTBAR.forEach((b, i) => { p.inventory[i] = { item: b, count: 64 }; });
+        // blocks added in later versions appear in empty bag slots
+        const have = new Set(p.inventory.map((s) => s?.item));
+        for (const b of CREATIVE_PALETTE) {
+          if (have.has(b)) continue;
+          const free = p.inventory.findIndex((s, i) => i >= 8 && !s);
+          if (free < 0) break;
+          p.inventory[free] = { item: b, count: 64 };
+        }
+      }
       sendInv(core, p);
     },
     onMessage: (p, m) => {

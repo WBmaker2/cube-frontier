@@ -98,3 +98,11 @@ test('unlock() from other systems (class goal) works and ignores unknown ids', (
   w.journal.unlock(p, 'nope');
   expect(p.journal).toEqual(['together']);
 });
+
+test('the journal suggests the next goal in tutorial order', async () => {
+  const { nextJournal, JOURNAL, JOURNAL_ORDER } = await import('../../shared/src/journal');
+  expect(new Set(JOURNAL_ORDER)).toEqual(new Set(JOURNAL.map((e) => e.id)));
+  expect(nextJournal([])!.id).toBe('first_break');
+  expect(nextJournal(['first_break'])!.id).toBe('first_tool');
+  expect(nextJournal(JOURNAL_ORDER)).toBeNull();
+});

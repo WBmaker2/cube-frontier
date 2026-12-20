@@ -2,7 +2,7 @@ import type { PlayerRecord } from './persistence';
 
 /** World backup file (admin backup/restore, single-player export/import). Pure data: used by the server and the browser. */
 export type WorldBackup = { meta: Record<string, string | null>; deltas: { k: string; d: [number, number][] }[]; players: PlayerRecord[] };
-export const BACKUP_META = ['id', 'name', 'seed', 'owner', 'mode', 'pvp', 'createdAt', 'lastActiveAt', 'spawn', 'epoch', 'goal', 'chatOff', 'template'];
+export const BACKUP_META = ['id', 'name', 'seed', 'owner', 'mode', 'pvp', 'createdAt', 'lastActiveAt', 'spawn', 'epoch', 'goal', 'chatOff', 'template', 'signs'];
 export const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
 export function validBackup(b: WorldBackup): boolean {

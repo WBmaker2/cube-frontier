@@ -196,7 +196,7 @@ export class WorldCore {
       return true;
     }
     if (!frozen && !p.spectator) return false;
-    const acts = m.t === C.BlockReq || m.t === C.Attack || m.t === C.Use || m.t === C.Eat || (p.spectator && m.t === C.Craft);
+    const acts = m.t === C.BlockReq || m.t === C.SignText || m.t === C.Attack || m.t === C.Use || m.t === C.Eat || (p.spectator && m.t === C.Craft);
     if (acts && m.t === C.BlockReq) this.reject(p, 'PAUSED', m);
     return acts;
   }

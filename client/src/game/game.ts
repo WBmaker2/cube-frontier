@@ -32,6 +32,25 @@ export function nextViewDist(fps: number, view: number, target: number, goodFor:
   return g >= 10 ? { view: view + 1, goodFor: 0 } : { view, goodFor: g };
 }
 
+/** File name for a screenshot taken now (local time), e.g. 큐브프런티어-2026-12-20-1530.png */
+export function screenshotName(d = new Date()) {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `큐브프런티어-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+}
+
+/** Saves the next frame to the device's downloads. Nothing is uploaded. */
+export async function saveScreenshot(game: Game) {
+  const blob = await game.screenshot();
+  if (!blob) return false;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = screenshotName();
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  game.onScreenshot?.();
+  return true;
+}
+
 export interface GameOptions { template?: 'natural' | 'flat'; seed: number; spawn: [number, number, number]; viewDist: number; renderScale: number; inputMode: InputMode; sensitivity: number; atlas: { meta: AtlasMeta; image: TexImageSource | ImageData } }
 
 export class Game {
@@ -49,6 +68,8 @@ export class Game {
   running = false;
   private raf = 0;
   onFrame: (dt: number) => void = () => {};
+  /** Called after a screenshot was saved (the HUD shows a note). */
+  onScreenshot: (() => void) | null = null;
   /** Corner text setting (settings → 화면 정보). */
   infoMode: 'off' | 'coords' | 'full' = 'coords';
   /** Menu key (Esc by default); `free` is false when a panel or the pause card already had the keyboard. */
@@ -85,6 +106,7 @@ export class Game {
         const free = this.input.enabled;
         this.backend.onAction?.(this, a);
         if (a === 'menu') this.onMenu?.(free);
+        if (a === 'screenshot' && free) void saveScreenshot(this);
       },
       onHotbar: (i) => this.backend.onHotbar?.(i),
       onHotbarScroll: (d) => this.backend.onHotbarScroll?.(d),
@@ -129,6 +151,10 @@ export class Game {
   /** Short camera shake when hurt (can be turned off in settings). */
   shake() { if (this.shakeEnabled) this.shakeT = 0.25; }
 
+  private shotWaiters: ((b: Blob | null) => void)[] = [];
+  /** A PNG of the next rendered frame (read right after drawing, so the canvas needs no preserved buffer). */
+  screenshot(): Promise<Blob | null> { return new Promise((r) => this.shotWaiters.push(r)); }
+
   private disposed = false;
   /** Ends this game for good: loop, backend, input listeners, workers and GPU memory. Safe to call twice. */
   stop() {
@@ -167,6 +193,11 @@ export class Game {
     this.onFrame(dt);
     if (this.shakeT > 0) { this.shakeT = Math.max(0, this.shakeT - dt); const k = this.shakeT * 0.3; this.camera.position.x += (Math.random() - 0.5) * k; this.camera.position.y += (Math.random() - 0.5) * k; }
     this.renderer.render(this.scene, this.camera);
+    if (this.shotWaiters.length) {
+      const waiters = this.shotWaiters; this.shotWaiters = [];
+      // toBlob copies the drawing buffer now, before the browser shows (and clears) it
+      this.canvas.toBlob((b) => waiters.forEach((w) => w(b)), 'image/png');
+    }
     this.trackFps(dt);
   }
 

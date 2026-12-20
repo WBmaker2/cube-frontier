@@ -1,4 +1,4 @@
-import { C, S, encodeClient, decodeClient, encodeServer, decodeServer, MAX_CLIENT_MSG, type ClientMsg, type ServerMsg } from '../src/protocol';
+import { C, S, encodeClient, decodeClient, encodeServer, decodeServer, MAX_CLIENT_MSG, SIGN_MAX, type ClientMsg, type ServerMsg } from '../src/protocol';
 
 const rt = (m: ClientMsg) => decodeClient(encodeClient(m));
 
@@ -62,6 +62,7 @@ test('server messages round trip', () => {
     { t: S.Journal, ids: ['first_break', 'builder'], fresh: ['builder'] },
     { t: S.Goal, text: '유리 30개 놓기', have: 12, need: 30 },
     { t: S.Notice, text: '10분 뒤에 끝나요' },
+    { t: S.Signs, list: [{ x: 1, y: 60, z: -3, text: '우리 반 집' }, { x: 9, y: 2, z: 3, text: '' }] },
   ];
   for (const m of msgs) {
     const d = decodeServer(encodeServer(m)) as any;
@@ -75,4 +76,9 @@ test('players list is 14 bytes per player', () => {
   const one = encodeServer({ t: S.Players, list: [{ id: 1, x: 1, y: 1, z: 1, yaw: 0 }] }).byteLength;
   const two = encodeServer({ t: S.Players, list: [{ id: 1, x: 1, y: 1, z: 1, yaw: 0 }, { id: 2, x: 1, y: 1, z: 1, yaw: 0 }] }).byteLength;
   expect(two - one).toBe(14);
+});
+
+test('sign text round trip; longer than SIGN_MAX is refused', () => {
+  expect(rt({ t: C.SignText, x: 512, y: 60, z: 511, text: '여기는 도서관' })).toEqual({ t: C.SignText, x: 512, y: 60, z: 511, text: '여기는 도서관' });
+  expect(rt({ t: C.SignText, x: 1, y: 2, z: 3, text: '가'.repeat(SIGN_MAX + 1) })).toBeNull();
 });

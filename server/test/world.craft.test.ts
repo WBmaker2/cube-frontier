@@ -93,3 +93,29 @@ test('creative: a new player gets a starter hotbar of building blocks', () => {
   const slots = a.conn.last(S.Inv)!.slots;
   expect(slots.slice(0, 8).every((s) => s && s.item < 256)).toBe(true);
 });
+
+test('creative builders find every placeable block, new ones included, in their bag', async () => {
+  const { makeWorld, join } = await import('./helpers');
+  const { installInventory, CREATIVE_PALETTE } = await import('../src/world/inventorySystem');
+  const { Block: B } = await import('../../shared/src/blocks');
+  const w = makeWorld({ mode: 'creative' });
+  installInventory(w.core);
+  const a = join(w.core, 'a');
+  const items = new Set(a.conn.last(S.Inv)!.slots.map((s) => s?.item));
+  for (const b of CREATIVE_PALETTE) expect(items.has(b)).toBe(true);
+  expect(items.has(B.Sign)).toBe(true);
+  expect(items.has(B.Water)).toBe(false);
+});
+
+test('coloured wool, bricks and signs can be crafted', async () => {
+  const { craft } = await import('../../shared/src/recipes');
+  const { Block: B } = await import('../../shared/src/blocks');
+  const { ItemId } = await import('../../shared/src/items');
+  const inv = { slots: [{ item: B.Wool, count: 2 }, { item: B.RedSandstone, count: 1 }, { item: B.Clay, count: 2 }, { item: B.SilverBirchPlank, count: 2 }, { item: ItemId.Stick, count: 1 }, ...Array(31).fill(null)] };
+  const a = craft(inv, 'wool_red', ['hand'])!;
+  expect(a.slots.some((s) => s?.item === B.RedWool)).toBe(true);
+  const b = craft(a, 'brick', ['hand', 'smelter'])!;
+  expect(b.slots.find((s) => s?.item === B.Brick)?.count).toBe(2);
+  const c = craft(b, 'sign_silverbirch', ['hand'])!;
+  expect(c.slots.some((s) => s?.item === B.Sign)).toBe(true);
+});

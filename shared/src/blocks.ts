@@ -5,6 +5,7 @@ export enum Block {
   CopperVein, IronVein, SapphireVein, Glowstone,
   WorkshopAnvil, SmelterPot, Chest, Glass, LanternShroom, Ladder, Door,
   BoilingMud, Water, Deepstone, SoulChest, CrystalAltar, Cobble, Wool,
+  RedWool, YellowWool, BlueWool, GreenWool, Brick, Sign,
 }
 
 export type ToolKind = 'hammer' | 'axe' | 'shovel';
@@ -53,6 +54,13 @@ export const BLOCKS: Record<Block, BlockDef> = {
   [Block.CrystalAltar]: d('수정 제단', 4.0, 'hammer', { light: 10 }),
   [Block.Cobble]: d('깨진 회암', 1.8, 'hammer'),
   [Block.Wool]: d('양털 블록', 0.8, null),
+  [Block.RedWool]: d('빨간 양털', 0.8, null),
+  [Block.YellowWool]: d('노란 양털', 0.8, null),
+  [Block.BlueWool]: d('파란 양털', 0.8, null),
+  [Block.GreenWool]: d('초록 양털', 0.8, null),
+  [Block.Brick]: d('벽돌', 2.0, 'hammer'),
+  // a board with words on it (the text is kept per position by the sign system)
+  [Block.Sign]: d('표지판', 1.0, 'axe'),
 };
 
 export const isOpaque = (b: Block) => BLOCKS[b]?.opaque ?? false;
