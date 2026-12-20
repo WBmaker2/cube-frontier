@@ -2,6 +2,7 @@ import { sfx } from '../audio';
 import * as THREE from 'three';
 import { Block, BLOCKS } from '@shared/blocks';
 import { WorldView } from './worldView';
+import { ViewModel, tilePixelsFrom } from '../render/viewModel';
 import { PlayerController, EYE } from '../player/controller';
 import { Input, type InputMode, type Action } from '../player/input';
 import { skyFor } from '../render/sky';
@@ -62,6 +63,8 @@ export class Game {
   readonly input: Input;
   readonly overlay = new THREE.Group();
   private highlight: THREE.LineSegments;
+  /** The hand or held thing in the corner, drawn over the world. */
+  readonly viewModel: ViewModel;
   private last = performance.now();
   private fpsAcc = { t: 0, frames: 0, lowFor: 0 };
   fps = 60;
@@ -86,6 +89,7 @@ export class Game {
     const px = atlasPixels(opts.atlas.image, opts.atlas.meta.size);
     const avg = px ? averageTiles(px, opts.atlas.meta.size, opts.atlas.meta.tile) : null;
     this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist, avg, opts.template);
+    this.viewModel = new ViewModel(tilePixelsFrom(px, opts.atlas.meta), opts.atlas.meta.tile);
     this.viewTarget = opts.viewDist;
     this.scene.add(this.world.meshes.group, this.overlay);
     this.highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)), new THREE.LineBasicMaterial({ color: 0xece3c8, transparent: true, opacity: 0.7 }));
@@ -98,9 +102,9 @@ export class Game {
       use: (x, y, z) => this.backend.use?.(x, y, z) ?? false,
     });
     this.input = new Input(canvas, opts.inputMode, {
-      onBreakStart: () => { if (this.backend.tryAttack?.(this)) return; this.player.breaking = true; },
+      onBreakStart: () => { this.viewModel.swing(); if (this.backend.tryAttack?.(this)) return; this.player.breaking = true; },
       onBreakEnd: () => { this.player.breaking = false; },
-      onPlace: () => this.player.place(),
+      onPlace: () => { this.viewModel.swing(); this.player.place(); },
       onAction: (a) => {
         // free = nothing (panel, chat, pause) had the keyboard before this key
         const free = this.input.enabled;
@@ -121,6 +125,7 @@ export class Game {
     const w = innerWidth, h = innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.viewModel.setAspect(w / h);
   }
 
   setRenderScale(s: number) { this.renderer.setPixelRatio(Math.min(1, devicePixelRatio) * s); this.resize(); }
@@ -165,6 +170,7 @@ export class Game {
     this.input.destroy();
     window.removeEventListener('resize', this.onResize);
     this.world.dispose();
+    this.viewModel.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose?.();
@@ -227,6 +233,18 @@ export class Game {
     this.onFrame(dt);
     if (this.shakeT > 0) { this.shakeT = Math.max(0, this.shakeT - dt); const k = this.shakeT * 0.3; this.camera.position.x += (Math.random() - 0.5) * k; this.camera.position.y += (Math.random() - 0.5) * k; }
     this.renderer.render(this.scene, this.camera);
+    // the held thing on top, never cut by a nearby wall
+    const v = this.player.body.vel;
+    this.viewModel.visible = !this.player.ghost;
+    this.viewModel.update(dt, this.backend.heldItem(), {
+      digging: this.player.digging && !!this.player.target,
+      speed: this.player.body.onGround ? Math.hypot(v[0], v[2]) : 0,
+      light: underwater ? 0.5 : Math.max(0.45, sky.daylight),
+    });
+    this.renderer.autoClear = false;
+    this.renderer.clearDepth();
+    this.renderer.render(this.viewModel.scene, this.viewModel.camera);
+    this.renderer.autoClear = true;
     if (this.shotWaiters.length) {
       const waiters = this.shotWaiters; this.shotWaiters = [];
       // toBlob copies the drawing buffer now, before the browser shows (and clears) it
