@@ -33,17 +33,30 @@ export function helpSections(c: HelpContext): HelpSection[] {
     ['❤ 빨간 막대', '체력. 떨어지거나 맞으면 줄고, 다 닳으면 쓰러져요. 기력이 넉넉하면 천천히 다시 차요'],
     ['⚡ 노란 막대', '기력(배부름). 달리고 블록을 캐면 줄고, 음식을 들고 먹으면 채워져요. 6보다 낮으면 체력이 저절로 안 차고, 0이면 달릴 수 없어요'],
     ['💧 파란 막대', '숨. 물속에서만 보여요. 0이 되면 체력이 닳으니 물 밖으로 올라가요'],
+    ['만들기 · 음식', '이 창 위쪽의 만들기·음식 버튼을 누르면 만드는 법과 음식 얻는 법을 볼 수 있어요'],
     ['미니맵', '위쪽이 북쪽이에요. 노란 화살표가 나, 하늘색 점이 친구, 모루·항아리·제단 표시가 제작소, 표지판 글이 보여요. 누르면 커져요'],
   ] });
   sections.push({ title: '마을 이름 붙이기', rows: [['표지판', '표지판을 놓고 이름을 쓰면 미니맵에도 그 이름이 보여요. 우리 반 마을에 이름을 붙여 보세요']] });
   return sections;
 }
 
-/** The help card: shown over the game, closed with its button, the help key or Esc. */
-export function helpCard(sections: HelpSection[], close: () => void): HTMLElement {
+export type HelpTab = { name: string; sections: HelpSection[] };
+
+/** The help card: tab buttons on top (기본 · 만들기 · 음식), closed with its button, the help key or Esc. */
+export function helpCard(tabs: HelpTab[], close: () => void, first = 0): HTMLElement {
+  const body = h('div', { class: 'help-body' });
+  const buttons = tabs.map((t, i) => h('button', { class: 'htab', role: 'tab', onclick: () => pick(i) }, t.name));
+  const pick = (i: number) => {
+    buttons.forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-selected', String(j === i)); });
+    body.replaceChildren(...tabs[i].sections.flatMap((s) => [h('h3', {}, s.title),
+      h('div', { class: 'keys-help' }, ...s.rows.flatMap(([a, b]) => [h('kbd', {}, a), h('span', {}, b)]))]));
+    body.scrollTop = 0;
+  };
+  pick(first);
   return h('div', { class: 'screen help-screen', onclick: (e: MouseEvent) => { if (e.target === e.currentTarget) close(); } },
     h('div', { class: 'card help-card', role: 'dialog', 'aria-label': '도움말' },
       h('h2', { class: 'title' }, '도움말'),
-      ...sections.flatMap((s) => [h('h3', {}, s.title), h('div', { class: 'keys-help' }, ...s.rows.flatMap(([a, b]) => [h('kbd', {}, a), h('span', {}, b)]))]),
+      h('div', { class: 'htabs', role: 'tablist' }, ...buttons),
+      body,
       h('button', { class: 'btn', onclick: close }, '닫기')));
 }
