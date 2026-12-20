@@ -838,5 +838,117 @@
    }
   ],
   "station": "hand"
+ },
+ {
+  "id": "slab_cobble",
+  "out": {
+   "item": 37,
+   "count": 6
+  },
+  "in": [
+   {
+    "item": 29,
+    "count": 3
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "stair_cobble",
+  "out": {
+   "item": 41,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 29,
+    "count": 6
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "slab_silverbirch",
+  "out": {
+   "item": 38,
+   "count": 6
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 3
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "stair_silverbirch",
+  "out": {
+   "item": 42,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 6
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "slab_redmaple",
+  "out": {
+   "item": 39,
+   "count": 6
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 3
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "stair_redmaple",
+  "out": {
+   "item": 43,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 6
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "slab_brick",
+  "out": {
+   "item": 40,
+   "count": 6
+  },
+  "in": [
+   {
+    "item": 35,
+    "count": 3
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "stair_brick",
+  "out": {
+   "item": 44,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 35,
+    "count": 6
+   }
+  ],
+  "station": "anvil"
  }
 ]

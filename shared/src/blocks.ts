@@ -6,7 +6,12 @@ export enum Block {
   WorkshopAnvil, SmelterPot, Chest, Glass, LanternShroom, Ladder, Door,
   BoilingMud, Water, Deepstone, SoulChest, CrystalAltar, Cobble, Wool,
   RedWool, YellowWool, BlueWool, GreenWool, Brick, Sign,
+  // half blocks and steps: these ids are the items (a bottom slab, a step rising toward -z);
+  // the other ways they can sit in the world have their own ids from SLAB_TOP_BASE / STAIR_BASE
+  CobbleSlab, BirchSlab, MapleSlab, BrickSlab, CobbleStair, BirchStair, MapleStair, BrickStair,
 }
+
+export type Shape = 'slab' | 'slabTop' | 'stair';
 
 export type ToolKind = 'hammer' | 'axe' | 'shovel';
 export interface BlockDef {
@@ -17,12 +22,20 @@ export interface BlockDef {
   solid: boolean;
   light: number; // 0..15 emitted
   drop?: Block; // defaults to itself
+  /** Not a full cube: collision, targeting and drawing use shapeBoxes(). */
+  shape?: Shape;
+  /** A step's tall side: 0 +x, 1 -x, 2 +z, 3 -z. */
+  facing?: number;
+  /** The block whose pictures and sounds a slab or step uses. */
+  material?: Block;
+  /** The item that places this block, when it is another id (a top slab, a turned step). */
+  item?: Block;
 }
 
 const d = (name: string, hardness: number, tool: ToolKind | null, extra: Partial<BlockDef> = {}): BlockDef =>
   ({ name, hardness, tool, opaque: true, solid: true, light: 0, ...extra });
 
-export const BLOCKS: Record<Block, BlockDef> = {
+export const BLOCKS: Record<number, BlockDef> = {
   [Block.Air]: d('공기', 0, null, { opaque: false, solid: false }),
   [Block.Dirt]: d('흙', 0.6, 'shovel'),
   [Block.MossDirt]: d('이끼흙', 0.7, 'shovel', { drop: Block.Dirt }),
@@ -63,6 +76,28 @@ export const BLOCKS: Record<Block, BlockDef> = {
   [Block.Sign]: d('표지판', 1.0, 'axe'),
 };
 
+/** Slab and step materials, in the order of their ids. */
+export const SHAPED_MATERIALS: [material: Block, slab: Block, stair: Block][] = [
+  [Block.Cobble, Block.CobbleSlab, Block.CobbleStair],
+  [Block.SilverBirchPlank, Block.BirchSlab, Block.BirchStair],
+  [Block.RedMaplePlank, Block.MapleSlab, Block.MapleStair],
+  [Block.Brick, Block.BrickSlab, Block.BrickStair],
+];
+export const SLAB_TOP_BASE = 45; // + material index
+export const STAIR_BASE = 49; // + material index * 3 + (facing - 1); facing 0 is the item id itself
+SHAPED_MATERIALS.forEach(([material, slab, stair], i) => {
+  const m = BLOCKS[material];
+  const base = { hardness: m.hardness, tool: m.tool, opaque: false, solid: true, light: 0, material };
+  BLOCKS[slab] = { ...base, name: `${m.name} 반 블록`, shape: 'slab' };
+  BLOCKS[SLAB_TOP_BASE + i] = { ...base, name: `${m.name} 반 블록`, shape: 'slabTop', item: slab, drop: slab };
+  BLOCKS[stair] = { ...base, name: `${m.name} 계단`, shape: 'stair', facing: 0 };
+  for (let f = 1; f < 4; f++) BLOCKS[STAIR_BASE + i * 3 + f - 1] = { ...base, name: `${m.name} 계단`, shape: 'stair', facing: f, item: stair, drop: stair };
+});
+
 export const isOpaque = (b: Block) => BLOCKS[b]?.opaque ?? false;
 export const isSolid = (b: Block) => BLOCKS[b]?.solid ?? false;
 export const BLOCK_COUNT = Object.keys(BLOCKS).length;
+/** The item that places (and is dropped by) a block: a top slab gives the slab item back. */
+export const placeItem = (b: number): number => BLOCKS[b]?.item ?? b;
+/** The block whose tiles and sounds a block uses (itself for full cubes). */
+export const materialOf = (b: number): number => BLOCKS[b]?.material ?? b;

@@ -3,7 +3,7 @@ import { ITEMS } from '@shared/items';
 import type { Stack } from '@shared/protocol';
 import type { AtlasMeta } from '../render/atlas';
 import { iconTile } from '../render/tiles';
-import type { Block } from '@shared/blocks';
+import { BLOCKS, type Block } from '@shared/blocks';
 
 /** Bottom-left circular hotbar (8 slots on an arc) + thin HP/stamina bars (design §8). */
 export class Hud {
@@ -79,6 +79,10 @@ export class Hud {
       }
       ctx.putImageData(sub, 0, 0);
     } else ctx.drawImage(img as CanvasImageSource, cell[0] * 16, cell[1] * 16, 16, 16, 0, 0, 16, 16);
+    // half blocks show their lower half, steps an L
+    const shape = item < 256 ? BLOCKS[item]?.shape : undefined;
+    if (shape === 'slab') ctx.clearRect(0, 0, 16, 8);
+    else if (shape === 'stair') ctx.clearRect(0, 0, 8, 8);
     this.iconCache.set(item, c);
     const copy = h('canvas', { width: 16, height: 16 }) as HTMLCanvasElement;
     copy.getContext('2d')?.drawImage(c, 0, 0);

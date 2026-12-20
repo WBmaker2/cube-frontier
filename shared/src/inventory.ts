@@ -73,7 +73,7 @@ export function moveSlot(inv: Inventory, from: number, to: number): void {
 
 export function cloneInventory(inv: Inventory): Inventory { return { slots: inv.slots.map((s) => (s ? { ...s } : null)) }; }
 
-import { Block } from './blocks';
+import { Block, placeItem } from './blocks';
 import { ItemId } from './items';
 /** What a broken block gives (design §3: own drop table). null = nothing. */
 /** One use of a tool or weapon: durability drops by 1 and the item is gone at 0. Returns true if a tool was worn. */
@@ -92,6 +92,6 @@ export function blockDrop(b: Block): { item: number; count: number } | null {
     case Block.MossDirt: return { item: Block.Dirt, count: 1 };
     case Block.Glowstone: return { item: ItemId.GlowDust, count: 2 };
     case Block.SapphireVein: return { item: ItemId.Sapphire, count: 1 };
-    default: return { item: b, count: 1 };
+    default: return { item: placeItem(b), count: 1 }; // a top slab or turned step gives its item back
   }
 }

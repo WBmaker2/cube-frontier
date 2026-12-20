@@ -4,11 +4,12 @@ import { addItem, wearTool, blockDrop, moveSlot, normalizeSlots, takeFromSlot, t
 import { craft, stationsNear } from '../../../shared/src/recipes';
 import type { WorldCore, PlayerState } from './WorldCore';
 
-import { Block, BLOCKS } from '../../../shared/src/blocks';
+import { Block, BLOCKS, placeItem } from '../../../shared/src/blocks';
 const CREATIVE_HOTBAR = [Block.MossDirt, Block.Greystone, Block.SilverBirchPlank, Block.RedMaplePlank, Block.Glass, Block.Wool, Block.LanternShroom, Block.Cobble];
+/** Never in the creative bag: not placeable, or ore veins and the (decorative) chest, so the 36-slot bag holds everything else. */
+const NOT_IN_PALETTE = new Set<number>([Block.Air, Block.Water, Block.BoilingMud, Block.Deepstone, Block.SoulChest, Block.CopperVein, Block.IronVein, Block.SapphireVein, Block.Chest]);
 /** Everything a creative builder can place; what is not on the hotbar waits in the bag (move it with E). */
-export const CREATIVE_PALETTE: Block[] = (Object.keys(BLOCKS).map(Number) as Block[]).filter((b) =>
-  b !== Block.Air && b !== Block.Water && b !== Block.BoilingMud && b !== Block.Deepstone && b !== Block.SoulChest);
+export const CREATIVE_PALETTE: Block[] = (Object.keys(BLOCKS).map(Number) as Block[]).filter((b) => !NOT_IN_PALETTE.has(b) && BLOCKS[b].item == null);
 const MINE_MARGIN = 0.8;
 const inv = (p: PlayerState): Inventory => ({ slots: p.inventory });
 export function sendInv(core: WorldCore, p: PlayerState) { core.send(p, { t: S.Inv, slots: p.inventory }); }
@@ -56,13 +57,14 @@ export function installInventory(core: WorldCore) {
       sendInv(core, p);
     },
     canPlace: (p, block, slot) => {
-      if (!ITEMS[block]?.block) return false;
+      const item = placeItem(block); // a top slab or a turned step is placed with its item
+      if (!ITEMS[item]?.block) return false;
       if (core.mode === 'creative') return true;
-      return p.inventory[slot]?.item === block;
+      return p.inventory[slot]?.item === item;
     },
     onPlaced: (p, block, slot) => {
       if (core.mode === 'creative') return;
-      takeFromSlot(inv(p), slot, block);
+      takeFromSlot(inv(p), slot, placeItem(block));
       sendInv(core, p);
     },
   });

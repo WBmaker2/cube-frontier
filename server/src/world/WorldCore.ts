@@ -1,4 +1,5 @@
 import { Block, BLOCKS } from '../../../shared/src/blocks';
+import { pointInBlock } from '../../../shared/src/shapes';
 import { toSub, subKey, SUBS_Y, subInWorld } from '../../../shared/src/coords';
 import { generateSub, spawnPoint, type Template } from '../../../shared/src/worldgen';
 import { encodeDelta, type SubDelta } from '../../../shared/src/delta';
@@ -233,11 +234,12 @@ export class WorldCore {
   onGround(pos: readonly number[]) {
     const [x, y, z] = pos;
     if (this.climbable(x, y, z)) return true;
-    const by = Math.floor(y - 0.05);
-    for (const dx of [-HALF_W, HALF_W]) for (const dz of [-HALF_W, HALF_W]) if (this.isSolid(Math.floor(x + dx), by, Math.floor(z + dz))) return true;
+    for (const dx of [-HALF_W, HALF_W]) for (const dz of [-HALF_W, HALF_W]) if (this.solidAt(x + dx, y - 0.05, z + dz)) return true;
     return false;
   }
-  private insideWall(x: number, y: number, z: number) { return this.isSolid(Math.floor(x), Math.floor(y + 0.05), Math.floor(z)) || this.isSolid(Math.floor(x), Math.floor(y + 1.2), Math.floor(z)); }
+  private insideWall(x: number, y: number, z: number) { return this.solidAt(x, y + 0.05, z) || this.solidAt(x, y + 1.2, z); }
+  /** Is this point inside a solid part of a block (half blocks and steps count only where they are)? */
+  private solidAt(x: number, y: number, z: number) { return pointInBlock(this.inWorldBlock(Math.floor(x), Math.floor(y), Math.floor(z)), x, y, z); }
 
   private onMove(p: PlayerState, m: Extract<ClientMsg, { t: C.Move }>) {
     const now = this.now;

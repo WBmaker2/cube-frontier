@@ -20,7 +20,7 @@ export function daggerItem(tier: Tier): number { return 340 + tier; }
 export const ITEMS: Record<number, ItemDef> = {};
 for (const [k, v] of Object.entries(BLOCKS)) {
   const id = Number(k);
-  if (id === Block.Air) continue;
+  if (id === Block.Air || v.item != null) continue; // a top slab or turned step is placed by its item
   ITEMS[id] = { name: v.name, stack: 64, block: id as Block };
 }
 Object.assign(ITEMS, {

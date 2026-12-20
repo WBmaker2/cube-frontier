@@ -1,6 +1,6 @@
 import { sfx } from '../audio';
 import * as THREE from 'three';
-import { Block } from '@shared/blocks';
+import { Block, BLOCKS } from '@shared/blocks';
 import { WorldView } from './worldView';
 import { PlayerController, EYE } from '../player/controller';
 import { Input, type InputMode, type Action } from '../player/input';
@@ -10,7 +10,7 @@ import { averageTiles, atlasPixels, type AtlasMeta } from '../render/atlas';
 export interface GameBackend {
   /** Called when the player finishes mining a block. */
   breakBlock(x: number, y: number, z: number): void;
-  placeBlock(x: number, y: number, z: number, face: [number, number, number]): void;
+  placeBlock(x: number, y: number, z: number, face: [number, number, number], block: number): void;
   heldItem(): number | null;
   /** Called every frame (send movement, process timers). */
   tick(game: Game, dt: number): void;
@@ -93,7 +93,7 @@ export class Game {
     this.scene.add(this.highlight);
     this.player = new PlayerController(opts.spawn, this.camera, this.world.store, {
       breakBlock: (x, y, z) => { this.backend.breakBlock(x, y, z); sfx.play('break'); },
-      placeBlock: (x, y, z, f) => { this.backend.placeBlock(x, y, z, f); sfx.play('place'); },
+      placeBlock: (x, y, z, f, b) => { this.backend.placeBlock(x, y, z, f, b); sfx.play('place'); },
       heldItem: () => this.backend.heldItem(),
       use: (x, y, z) => this.backend.use?.(x, y, z) ?? false,
     });
@@ -181,7 +181,13 @@ export class Game {
     this.world.update([p[0], p[1] + EYE, p[2]]);
     const tgt = this.player.target;
     this.highlight.visible = !!tgt;
-    if (tgt) this.highlight.position.set(tgt.hit[0] + 0.5, tgt.hit[1] + 0.5, tgt.hit[2] + 0.5);
+    if (tgt) {
+      // a half block gets a half-height outline
+      const shape = BLOCKS[this.world.store.get(tgt.hit[0], tgt.hit[1], tgt.hit[2])]?.shape;
+      const half = shape === 'slab' || shape === 'slabTop';
+      this.highlight.scale.set(1, half ? 0.5 : 1, 1);
+      this.highlight.position.set(tgt.hit[0] + 0.5, tgt.hit[1] + (shape === 'slab' ? 0.25 : shape === 'slabTop' ? 0.75 : 0.5), tgt.hit[2] + 0.5);
+    }
     const tod = this.backend.timeOfDay();
     const sky = skyFor(tod.phase, tod.t);
     const underwater = this.world.store.get(Math.floor(p[0]), Math.floor(p[1] + EYE), Math.floor(p[2])) === Block.Water;

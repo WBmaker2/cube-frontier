@@ -1,4 +1,8 @@
 import { Block, BLOCKS } from '@shared/blocks';
+import { shapeBoxes } from '@shared/shapes';
+
+const SHAPED: boolean[] = [];
+for (const [k, d] of Object.entries(BLOCKS)) SHAPED[Number(k)] = !!d.shape;
 
 export type MeshData = { positions: Float32Array; uvs: Float32Array; tiles: Float32Array; light: Float32Array; indices: Uint32Array };
 export type TileLookup = (block: Block, face: number) => [number, number]; // atlas cell (col,row)
@@ -53,7 +57,7 @@ export function greedyMesh(
       for (p[v] = 0; p[v] < S; p[v]++) for (p[u] = 0; p[u] < S; p[u]++, n++) {
         const b = blocks[idx(p[0], p[1], p[2])] as Block;
         mask[n] = 0;
-        if (b === Block.Air) continue;
+        if (b === Block.Air || SHAPED[b]) continue; // half blocks and steps are drawn box by box below
         const nb = get(p[0] + dx, p[1] + dy, p[2] + dz);
         const def = BLOCKS[b], ndef = BLOCKS[nb];
         if (ndef?.opaque) continue;
@@ -83,6 +87,26 @@ export function greedyMesh(
         for (let hh = 0; hh < h; hh++) for (let q = 0; q < w; q++) mask[n + q + hh * S] = 0;
         i += w; n += w;
       }
+    }
+  }
+  // half blocks and steps: each box face, skipping faces flush against an opaque neighbour
+  for (let y = 0; y < S; y++) for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) {
+    const b = blocks[idx(x, y, z)] as Block;
+    if (!SHAPED[b]) continue;
+    const boxes = shapeBoxes(b); if (!boxes) continue;
+    for (const q of boxes) for (let f = 0; f < 6; f++) {
+      const [dx, dy, dz] = DIRS[f];
+      const axis = dx ? 0 : dy ? 1 : 2;
+      const u = (axis + 1) % 3, v = (axis + 2) % 3;
+      const positive = f % 2 === 0;
+      const onEdge = positive ? q[axis + 3] === 1 : q[axis] === 0;
+      if (onEdge && BLOCKS[get(x + dx, y + dy, z + dz)]?.opaque) continue;
+      const l = onEdge ? lightOf(x + dx, y + dy, z + dz) : lightOf(x, y, z);
+      const cell = [x, y, z];
+      const c0 = [0, 0, 0]; c0[axis] = cell[axis] + (positive ? q[axis + 3] : q[axis]); c0[u] = cell[u] + q[u]; c0[v] = cell[v] + q[v];
+      const w = q[u + 3] - q[u], h = q[v + 3] - q[v];
+      const c1 = [...c0]; c1[u] += w; const c2 = [...c1]; c2[v] += h; const c3 = [...c0]; c3[v] += h;
+      builders.opaque.quad([c0, c1, c2, c3], w, h, tileOf(b, f), l, !positive);
     }
   }
   return { opaque: builders.opaque.done(), transparent: builders.transparent.done() };

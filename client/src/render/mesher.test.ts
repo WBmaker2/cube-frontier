@@ -53,3 +53,17 @@ test('solid block faces facing a dirt block of another sub are hidden, glass fac
   const glassN = new Uint8Array(4096).fill(Block.Glass);
   expect(quads(greedyMesh(b, [null, glassN, null, null, null, null]).opaque)).toBe(6);
 });
+
+test('a half block is 6 quads from y 0 to 0.5, and leaves the block under it its top face', () => {
+  const b = empty(); b[idx(5, 5, 5)] = Block.CobbleSlab; b[idx(5, 4, 5)] = Block.Dirt;
+  const { opaque } = greedyMesh(b, none);
+  expect(quads(opaque)).toBe(6 + 6 - 1); // the slab's bottom face is hidden by the dirt; the dirt's top is not
+  const ys = new Set<number>();
+  for (let i = 0; i < opaque.positions.length; i += 3) if (opaque.positions[i] >= 5 && opaque.positions[i] <= 6 && opaque.positions[i + 1] > 5) ys.add(opaque.positions[i + 1]);
+  expect([...ys]).toEqual([5.5]);
+});
+
+test('a step is two boxes', () => {
+  const b = empty(); b[idx(5, 5, 5)] = Block.CobbleStair;
+  expect(quads(greedyMesh(b, none).opaque)).toBe(12);
+});

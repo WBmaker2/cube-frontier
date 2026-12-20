@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Block } from '@shared/blocks';
+import { Block, placeItem } from '@shared/blocks';
 import { C, S, type Stack } from '@shared/protocol';
 import { decodeDelta, applyDelta, type SubDelta } from '@shared/delta';
 import { toSub, subKey } from '@shared/coords';
@@ -90,11 +90,12 @@ export class MultiBackend implements GameBackend {
     this.net.send({ t: C.BlockReq, op: 0, x, y, z, block: 0, slot: this.selected });
     this.game.world.store.set(x, y, z, Block.Air); // prediction; server echoes or corrects
   }
-  placeBlock(x: number, y: number, z: number) {
+  placeBlock(x: number, y: number, z: number, _face?: [number, number, number], as?: number) {
     const item = this.heldItem();
     if (item == null || item >= 256 || this.spectator || this.paused) return;
-    this.net.send({ t: C.BlockReq, op: 1, x, y, z, block: item, slot: this.selected });
-    this.game.world.store.set(x, y, z, item as Block);
+    const block = as != null && placeItem(as) === item ? as : item; // a top slab or a turned step
+    this.net.send({ t: C.BlockReq, op: 1, x, y, z, block, slot: this.selected });
+    this.game.world.store.set(x, y, z, block as Block);
     if (item === Block.Sign) this.listeners.signEdit?.(x, y, z, ''); // a new sign asks for its words
   }
   /** Right-click: open a soul chest, rewrite a sign, or eat the held food. */

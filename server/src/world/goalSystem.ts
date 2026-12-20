@@ -1,4 +1,4 @@
-import { BLOCKS, Block } from '../../../shared/src/blocks';
+import { BLOCKS, Block, placeItem } from '../../../shared/src/blocks';
 import { C, S } from '../../../shared/src/protocol';
 import type { WorldCore, PlayerState } from './WorldCore';
 
@@ -68,7 +68,7 @@ export function installGoal(core: WorldCore, deps: { onDone: (p: PlayerState) =>
   core.addHooks({
     onJoin: (p) => { if (goal) core.send(p, msg()); },
     onFlush: () => { if (dirty) save(); },
-    onPlaced: (_p, block) => { if (goal && (goal.kind ?? 'place') === 'place' && block === goal.block) progress(); },
+    onPlaced: (_p, block) => { if (goal && (goal.kind ?? 'place') === 'place' && placeItem(block) === goal.block) progress(); },
     onBlockBroken: (_p, _x, _y, _z, block) => { if (goal?.kind === 'break' && block === goal.block) progress(); },
     onMoved: (p) => {
       if (goal?.kind !== 'gather' || p.isOwner || p.spectator || goal.arrived!.includes(p.key)) return;

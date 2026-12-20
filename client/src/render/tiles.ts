@@ -1,4 +1,4 @@
-import { Block } from '@shared/blocks';
+import { Block, materialOf } from '@shared/blocks';
 
 /** Tile names per block face: [top, side, bottom]. Atlas files are assets/raw/tiles/<name>.png */
 export const BLOCK_TILES: Partial<Record<Block, [string, string, string]>> = {
@@ -42,7 +42,7 @@ export const BLOCK_TILES: Partial<Record<Block, [string, string, string]>> = {
 
 /** face: 0 +x, 1 -x, 2 +y (top), 3 -y (bottom), 4 +z, 5 -z */
 export function tileName(block: Block, face: number): string {
-  const t = BLOCK_TILES[block] ?? ['missing', 'missing', 'missing'];
+  const t = BLOCK_TILES[materialOf(block) as Block] ?? ['missing', 'missing', 'missing'];
   return face === 2 ? t[0] : face === 3 ? t[2] : t[1];
 }
 
