@@ -46,3 +46,14 @@ test('lilac wool and warm soil keep their colour after snapping', () => {
   expect(nearest([212, 186, 224])).toEqual([210, 184, 222]);
   expect(nearest([150, 95, 58])).toEqual([148, 94, 57]);
 });
+
+test('item icons and creature textures keep their own colours (palette is for block tiles)', () => {
+  const src = mkdtempSync(join(tmpdir(), 'tiles-')), out = mkdtempSync(join(tmpdir(), 'atlas-'));
+  tile(join(src, 'dirt.png'), 16, 16, [61, 107, 41]); tile(join(src, 'item_301.png'), 16, 16, [61, 107, 41]); tile(join(src, 'mob_3.png'), 16, 16, [61, 107, 41]);
+  const meta = buildAtlas(src, out, { palette: [[122, 86, 62], [86, 150, 96]] });
+  const png = PNG.sync.read(readFileSync(join(out, 'atlas.png')));
+  const px = (name: string) => { const [c, r] = meta.tiles[name]; const o = (r * 16 * png.width + c * 16) * 4; return [...png.data.subarray(o, o + 3)]; };
+  expect(px('dirt')).not.toEqual([61, 107, 41]);
+  expect(px('item_301')).toEqual([61, 107, 41]);
+  expect(px('mob_3')).toEqual([61, 107, 41]);
+});

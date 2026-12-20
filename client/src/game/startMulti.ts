@@ -6,6 +6,7 @@ import { MultiBackend } from './multiBackend';
 import { Game } from './game';
 import { Hud } from '../ui/hud';
 import { loadAtlas } from '../render/atlas';
+import { setMobTextures, mobTexturesFromAtlas } from '../render/mobModels';
 import { loadSettings } from '../ui/settings';
 import { errorText, type Account } from '../net/api';
 import * as THREE from 'three';
@@ -35,6 +36,8 @@ export async function startMulti(worldId: string, acc: Account, back: () => void
     const atlas = await atlasP;
     game = new Game(canvas, backend, { seed: w.seed, spawn: w.spawn, viewDist: s.viewDist, renderScale: s.renderScale, inputMode: s.inputMode, sensitivity: s.sensitivity, atlas });
     backend.game = game;
+    backend.applyMode(); // a pause or spectating may have arrived before the game existed
+    setMobTextures(mobTexturesFromAtlas(atlas));
     game.world.transform = (cx, cy, cz, d) => backend.transform(cx, cy, cz, d);
     game.scene.add(new THREE.AmbientLight(0xffffff, 0.7), Object.assign(new THREE.DirectionalLight(0xffffff, 0.6), { position: new THREE.Vector3(0.4, 1, 0.3) }));
     backend.attach(game.scene);

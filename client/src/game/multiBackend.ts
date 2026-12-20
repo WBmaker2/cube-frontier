@@ -63,7 +63,7 @@ export class MultiBackend implements GameBackend {
   }
 
   /** Spectating flies through walls; a pause freezes the body. */
-  private applyMode() {
+  applyMode() {
     const pl = this.game?.player; if (!pl) return;
     pl.ghost = this.spectator; pl.frozen = this.paused;
     if (this.spectator) pl.fly = true;
@@ -113,7 +113,6 @@ export class MultiBackend implements GameBackend {
   timeOfDay() { return timeOfDay(this.serverNow(), this.clock.epoch); }
 
   tick(game: Game) {
-    if (!this.game) { this.game = game; this.applyMode(); }
     this.game = game;
     if (this.paused) { this.remotes.update(performance.now()); this.mobs.update(performance.now(), game.player.body.pos as [number, number, number]); return; }
     const p = game.player.body.pos;

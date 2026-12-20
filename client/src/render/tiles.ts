@@ -41,3 +41,6 @@ export function tileName(block: Block, face: number): string {
 }
 
 export const ALL_TILE_NAMES = [...new Set(Object.values(BLOCK_TILES).flat() as string[]), 'missing'];
+
+/** Atlas tile for an item's icon: blocks show their side tile, other items (tools, ingots, food) have item_<id> tiles. */
+export function iconTile(item: number): string { return item >= 256 ? `item_${item}` : tileName(item as Block, 0); }

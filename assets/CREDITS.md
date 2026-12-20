@@ -44,10 +44,45 @@
 | tiles/soul_chest.png | OhMyGame (assets/sheets/sheet3.jpg에서 잘라 16×16 축소, 팔레트 맞춤) | antigravity/antigravity-image | docs/art-guide.md 공통 프롬프트 + 블록 설명 | 2026-12-20 | Claude (검수 체크리스트 확인) |
 | tiles/water.png | OhMyGame (assets/sheets/sheet3.jpg에서 잘라 16×16 축소, 팔레트 맞춤) | antigravity/antigravity-image | docs/art-guide.md 공통 프롬프트 + 블록 설명 | 2026-12-20 | Claude (검수 체크리스트 확인) |
 | tiles/wool.png | OhMyGame (assets/sheets/sheet3.jpg에서 잘라 16×16 축소, 팔레트 맞춤) | antigravity/antigravity-image | docs/art-guide.md 공통 프롬프트 + 블록 설명 | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_256.png | OhMyGame (assets/sheets/sheet5.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_257.png | OhMyGame (assets/sheets/sheet5.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_258.png | OhMyGame (assets/sheets/sheet5.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_259.png | OhMyGame (assets/sheets/sheet5.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_260.png | OhMyGame (assets/sheets/sheet5.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_261.png | OhMyGame (assets/sheets/sheet5.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_262.png | OhMyGame (assets/sheets/sheet5.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_263.png | OhMyGame (assets/sheets/sheet5.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_264.png | OhMyGame (assets/sheets/sheet5.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_265.png | OhMyGame (assets/sheets/sheet5.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_301.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_302.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_303.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_304.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_305.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_311.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_312.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_313.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_314.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_315.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_321.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_322.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_323.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_324.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_325.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_341.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_342.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_343.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_344.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/item_345.png | OhMyGame (assets/sheets/sheet4.jpg에서 배경 제거·잘라 16×16 축소) | antigravity/antigravity-image | 아이템 아이콘 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/mob_1.png | OhMyGame (assets/sheets/sheet6.jpg에서 잘라 16×16 축소) | antigravity/antigravity-image | 생물 몸통 텍스처 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/mob_2.png | OhMyGame (assets/sheets/sheet6.jpg에서 잘라 16×16 축소) | antigravity/antigravity-image | 생물 몸통 텍스처 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/mob_3.png | OhMyGame (assets/sheets/sheet6.jpg에서 잘라 16×16 축소) | antigravity/antigravity-image | 생물 몸통 텍스처 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/mob_4.png | OhMyGame (assets/sheets/sheet6.jpg에서 잘라 16×16 축소) | antigravity/antigravity-image | 생물 몸통 텍스처 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
+| tiles/mob_5.png | OhMyGame (assets/sheets/sheet6.jpg에서 잘라 16×16 축소) | antigravity/antigravity-image | 생물 몸통 텍스처 프롬프트 (docs/art-guide.md 7절) | 2026-12-20 | Claude (검수 체크리스트 확인) |
 
 ## 코드로 만든 기본 에셋
 
 - 블록 텍스처: `client/src/render/atlas.ts`의 절차적(코드) 생성 텍스처. 외부 파일 없음.
-- 생물 모델: `client/src/render/mobModels.ts`의 박스 조합 모델. 외부 파일 없음.
+- 생물 모델: `client/src/render/mobModels.ts`의 박스 조합 모델. 몸통에 tiles/mob_*.png 텍스처를 입힘.
 - 효과음: `client/src/audio.ts`의 WebAudio 합성음. 외부 파일 없음.
 - 플레이어 모습: `client/src/render/entities.ts`의 박스 조합 탐험가. 외부 파일 없음.

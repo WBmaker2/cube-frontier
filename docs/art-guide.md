@@ -17,7 +17,7 @@ OhMyGame Asset Canvas에서 에셋을 만들 때 **모든 프롬프트 앞부분
 
 ## 3. 팔레트 (36색)
 
-`tools/palette.ts`의 `ART_PALETTE`와 같습니다. `npm run build-atlas`는 타일의 모든 픽셀을 이 색들 중 가장 가까운 색으로 맞춥니다.
+`tools/palette.ts`의 `ART_PALETTE`와 같습니다. `npm run build-atlas`는 블록 타일의 모든 픽셀을 이 색들 중 가장 가까운 색으로 맞춥니다. 아이템 아이콘(`item_<id>.png`)과 생물 텍스처(`mob_<종류>.png`)는 재료 색 구분(나무·구리 등)을 지키려고 맞추지 않습니다.
 
 | 용도 | 색 (RGB) |
 |---|---|
@@ -66,7 +66,13 @@ soft warm palette, original design, not based on any existing game character. Cr
 
 타일이 하나도 없으면 게임은 코드로 그린 기본 텍스처를 씁니다. 효과음 파일이 없으면 코드로 합성한 소리를 씁니다.
 
-## 7. 검수 체크리스트 (설계 12.2)
+## 7. 아이템 아이콘·생물 텍스처 (2026-12-20)
+
+- 시트: `assets/sheets/sheet4.jpg`(도구 5×5: 줄=파쇄망치·벌목도끼·흙삽·단검, 칸=나무·회암·구리·철·청옥), `sheet5.jpg`(재료·음식 4×4: 막대·구리 주괴·철 주괴·청옥·뭉치털·토끼 고기·뭉치양 고기·구운 고기·등딱지 조각·반딧가루), `sheet6.jpg`(생물 몸통 3×3: 뭉치양·껑충토끼·그림자 이끼괴물·바위등딱지·반딧불 정령).
+- 아이콘 시트는 마젠타(#FF00FF) 배경으로 만들고 `python3 tools/slice-sheets.py assets/sheets assets/raw/tiles --new-only`가 배경을 지워 `item_<아이템 id>.png`로 자릅니다. 생물 텍스처는 `mob_<Mob 번호>.png`.
+- 프롬프트 원문은 Git 기록(2026-12-20 art: item icons 커밋 메시지)에 있습니다.
+
+## 8. 검수 체크리스트 (설계 12.2)
 
 - [ ] 원작 게임의 텍스처·생물·아이템·UI와 닮지 않았다 (나란히 놓고 비교)
 - [ ] 팔레트 안의 색이다

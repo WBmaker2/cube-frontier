@@ -2,7 +2,7 @@ import { h, clear } from './dom';
 import { ITEMS } from '@shared/items';
 import type { Stack } from '@shared/protocol';
 import type { AtlasMeta } from '../render/atlas';
-import { tileName } from '../render/tiles';
+import { iconTile } from '../render/tiles';
 import type { Block } from '@shared/blocks';
 
 /** Bottom-left circular hotbar (8 slots on an arc) + thin HP/stamina bars (design §8). */
@@ -39,9 +39,8 @@ export class Hud {
   }
 
   icon(item: number): HTMLCanvasElement | null {
-    if (item >= 256) return null;
-    if (this.iconCache.has(item)) return this.iconCache.get(item)!.cloneNode(true) as HTMLCanvasElement;
-    const cell = this.atlas.meta.tiles[tileName(item as Block, 0)];
+    if (this.iconCache.has(item)) { const copy = h('canvas', { width: 16, height: 16 }) as HTMLCanvasElement; copy.getContext('2d')?.drawImage(this.iconCache.get(item)!, 0, 0); return copy; }
+    const cell = this.atlas.meta.tiles[iconTile(item)];
     if (!cell) return null;
     const c = h('canvas', { width: 16, height: 16 }) as HTMLCanvasElement;
     const ctx = c.getContext('2d'); if (!ctx) return null;
