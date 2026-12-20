@@ -92,8 +92,8 @@ export class Game {
     this.highlight.visible = false;
     this.scene.add(this.highlight);
     this.player = new PlayerController(opts.spawn, this.camera, this.world.store, {
-      breakBlock: (x, y, z) => { this.backend.breakBlock(x, y, z); sfx.play('break'); },
-      placeBlock: (x, y, z, f, b) => { this.backend.placeBlock(x, y, z, f, b); sfx.play('place'); },
+      breakBlock: (x, y, z) => { const was = this.world.store.get(x, y, z); this.backend.breakBlock(x, y, z); sfx.block('break', was); },
+      placeBlock: (x, y, z, f, b) => { this.backend.placeBlock(x, y, z, f, b); sfx.block('place', b); },
       heldItem: () => this.backend.heldItem(),
       use: (x, y, z) => this.backend.use?.(x, y, z) ?? false,
     });
@@ -174,6 +174,33 @@ export class Game {
   }
   get isDisposed() { return this.disposed; }
 
+  private stepDist = 0;
+  private wasInWater = false;
+  private lastPos: number[] | null = null;
+  /** Footsteps on what is underfoot, a splash into water, a thud on a hard landing, and digging. */
+  private bodySounds() {
+    const b = this.player.body, p = b.pos, s = this.world.store, f = Math.floor;
+    if (this.player.ghost) { this.lastPos = [...p]; return; }
+    const inWater = s.get(f(p[0]), f(p[1] + 0.1), f(p[2])) === Block.Water;
+    if (inWater && !this.wasInWater && this.lastPos && this.lastPos[1] - p[1] > 0.02) sfx.play('splash', 0.8);
+    this.wasInWater = inWater;
+    if (b.landedFrom > 1.2 && !inWater) sfx.play('land', Math.min(1, 0.3 + b.landedFrom / 6));
+    if (this.lastPos) {
+      const moved = Math.hypot(p[0] - this.lastPos[0], p[2] - this.lastPos[2]);
+      if ((b.onGround || inWater) && !this.player.fly && moved < 1) {
+        this.stepDist += moved;
+        if (this.stepDist >= (this.player.sprinting ? 2.1 : 1.7)) {
+          this.stepDist = 0;
+          const under = inWater ? Block.Water : s.get(f(p[0]), f(p[1] - 0.05), f(p[2]));
+          if (under !== Block.Air) sfx.block('step', under);
+        }
+      }
+    }
+    this.lastPos = [...p];
+    const t = this.player.target;
+    if (t && this.player.mineProgress > 0) sfx.block('dig', s.get(t.hit[0], t.hit[1], t.hit[2]));
+  }
+
   private frame(dt: number) {
     const inp = this.input.move(this.player.fly);
     this.player.update(dt, inp, this.input.pitch, this.loadedAtPlayer());
@@ -196,6 +223,7 @@ export class Game {
     this.scene.background = fogColor;
     this.world.meshes.setEnvironment(sky.daylight, fogColor, far);
     this.backend.tick(this, dt);
+    this.bodySounds();
     this.onFrame(dt);
     if (this.shakeT > 0) { this.shakeT = Math.max(0, this.shakeT - dt); const k = this.shakeT * 0.3; this.camera.position.x += (Math.random() - 0.5) * k; this.camera.position.y += (Math.random() - 0.5) * k; }
     this.renderer.render(this.scene, this.camera);

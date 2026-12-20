@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Block, placeItem } from '@shared/blocks';
-import { C, S, type Stack } from '@shared/protocol';
+import { C, S, type Stack, type MobPose } from '@shared/protocol';
 import { decodeDelta, applyDelta, type SubDelta } from '@shared/delta';
 import { toSub, subKey } from '@shared/coords';
 import type { Game, GameBackend } from './game';
@@ -10,6 +10,8 @@ import { RemotePlayers, RemoteMobs } from '../render/entities';
 import { SignLabels } from '../render/signLabels';
 import { timeOfDay, MOVE_SPRINT } from '@shared/survival';
 import { ITEMS } from '@shared/items';
+import { Mob } from '@shared/mobs';
+import { sfx, distanceGain } from '../audio';
 
 
 /** Multiplayer backend: predicted local edits, authoritative server state. */
@@ -45,10 +47,18 @@ export class MultiBackend implements GameBackend {
       const { cx, cy, cz, i } = toSub(m.x, m.y, m.z);
       const k = subKey(cx, cy, cz);
       const d = this.deltas.get(k) ?? new Map(); d.set(i, m.block); this.deltas.set(k, d);
-      this.game?.world.store.set(m.x, m.y, m.z, m.block as Block);
+      if (this.game) {
+        // someone else's change (ours was already predicted): hear it, softer when far
+        const old = this.game.world.store.get(m.x, m.y, m.z);
+        if (old !== m.block) {
+          const p = this.game.player.body.pos, g = distanceGain(Math.hypot(m.x + 0.5 - p[0], m.y + 0.5 - p[1], m.z + 0.5 - p[2]));
+          if (m.block === Block.Air) sfx.block('break', old, g); else sfx.block('place', m.block, g);
+        }
+        this.game.world.store.set(m.x, m.y, m.z, m.block as Block);
+      }
     });
     net.on(S.Players, (m) => { const now = performance.now(); for (const p of m.list) this.remotes.push(now, p.id, p); });
-    net.on(S.Mobs, (m) => this.mobs.push(performance.now(), m.list));
+    net.on(S.Mobs, (m) => { this.mobs.push(performance.now(), m.list); this.mobVoices(m.list); });
     net.on(S.PlayerInfo, (m) => this.remotes.setInfo(m.id, m.name, m.left));
     net.on(S.Time, (m) => this.setClock(m.now, m.epoch));
     net.on(S.Inv, (m) => { this.inventory = m.slots; this.listeners.inv?.(); });
@@ -103,7 +113,7 @@ export class MultiBackend implements GameBackend {
     if (this.game.world.store.get(x, y, z) === Block.Sign && !this.spectator && !this.paused) { this.listeners.signEdit?.(x, y, z, this.signs.textAt(x, y, z)); return true; }
     if (this.game.world.store.get(x, y, z) === Block.SoulChest) { this.net.send({ t: C.Use, x, y, z, slot: this.selected }); return true; }
     const held = this.heldItem();
-    if (held != null && ITEMS[held]?.food) { this.net.send({ t: C.Eat, slot: this.selected }); return true; }
+    if (held != null && ITEMS[held]?.food) { this.net.send({ t: C.Eat, slot: this.selected }); sfx.play('eat'); return true; }
     return false;
   }
   respawn() { this.net.send({ t: C.Respawn }); }
@@ -129,6 +139,25 @@ export class MultiBackend implements GameBackend {
     this.remotes.update(performance.now());
     this.mobs.update(performance.now(), [p[0], p[1], p[2]]);
     this.signs.update([p[0], p[1] + 1.6, p[2]]);
+  }
+
+  private nextVoice = new Map<number, number>();
+  private mobHp = new Map<number, number>();
+  /** Creatures nearby call now and then, and cry out when hurt. */
+  private mobVoices(list: MobPose[]) {
+    if (!this.game) return;
+    const now = performance.now(), p = this.game.player.body.pos, seen = new Set<number>();
+    for (const m of list) {
+      seen.add(m.id);
+      const g = distanceGain(Math.hypot(m.x - p[0], m.y - p[1], m.z - p[2]));
+      const hp = this.mobHp.get(m.id);
+      if (hp != null && m.hp < hp) sfx.mob(m.kind as Mob, Math.max(g, 0.3), true);
+      this.mobHp.set(m.id, m.hp);
+      const next = this.nextVoice.get(m.id);
+      if (next == null) { this.nextVoice.set(m.id, now + 3000 + Math.random() * 12000); continue; }
+      if (now >= next) { if (g > 0) sfx.mob(m.kind as Mob, g * 0.7); this.nextVoice.set(m.id, now + 8000 + Math.random() * 14000); }
+    }
+    for (const id of this.mobHp.keys()) if (!seen.has(id)) { this.mobHp.delete(id); this.nextVoice.delete(id); }
   }
 
   attach(scene: THREE.Scene) { scene.add(this.remotes.group, this.mobs.group, this.signs.group); }

@@ -40,6 +40,8 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
     onClose: () => toggle(false),
   });
   const toggle = (open = !panel.open) => {
+    if (open === panel.open) return;
+    sfx.play('open', 0.7);
     if (open) { panel.update(b.inventory, near()); panel.show(); game.input.enabled = false; document.exitPointerLock?.(); }
     else { panel.hide(); game.input.enabled = true; }
   };
@@ -77,12 +79,19 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
     input.focus();
   };
   const room = new ClassroomUi(ui, (open) => { game.input.enabled = !open; if (open) document.exitPointerLock?.(); });
-  b.listeners.goal = () => room.setGoal(b.goal);
+  let goalDone = b.goal.need > 0 && b.goal.have >= b.goal.need;
+  b.listeners.goal = () => {
+    room.setGoal(b.goal);
+    const done = b.goal.need > 0 && b.goal.have >= b.goal.need;
+    if (done && !goalDone) sfx.play('fanfare'); // the class finished its goal together
+    goalDone = done;
+  };
   b.listeners.notice = (text) => { room.notice(text); sfx.play('craft'); };
   b.listeners.mode = () => { room.setPaused(b.paused); hud.setPlayVisible(!b.spectator); };
   b.listeners.journal = (fresh) => {
     room.setJournal(b.journal);
     if (!fresh.length) return;
+    sfx.play('chime');
     const next = nextJournal(b.journal);
     hud.toast(`탐험 기록: ${fresh.map(journalTitle).join(', ')}${next ? ` · 다음: ${next.hint}` : ' · 모두 찾았어요!'}`, 5000);
   };
