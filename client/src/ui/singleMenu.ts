@@ -82,9 +82,8 @@ function showNew(ui: HTMLElement, db: LocalDb | null, back: () => void, play: (r
     const o = { name: name.value, mode: mode.value as LocalWorldRecord['mode'], template: template.value as LocalWorldRecord['template'] };
     if (db) { play(await createWorld(db, o)); return; }
     // unsaved world: same record shape, never written
-    const { createWorld: make } = await import('../local/localWorlds');
     const mem = { saveWorld: async () => {} } as unknown as LocalDb;
-    play(await make(mem, o));
+    play(await createWorld(mem, o));
   });
   card(ui, back, '새 월드', f, h('button', { class: 'btn alt', onclick: () => void showSingleMenu(ui, db, back) }, '돌아가기'));
   name.focus();
