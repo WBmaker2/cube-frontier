@@ -12,6 +12,10 @@ import { stationsNear } from '@shared/recipes';
 import { journalTitle, nextJournal } from '@shared/journal';
 import { SIGN_MAX } from '@shared/protocol';
 import { ClassroomUi } from './classroomUi';
+import { recipeById } from '@shared/recipes';
+import { ITEMS } from '@shared/items';
+import { Minimap } from './minimap';
+import { HOLD_AFTER_CRAFT, holdPlan, josa } from './craftHold';
 
 /** In-game multiplayer UI: hotbar, stats, status, inventory + crafting (E). Chat is added in a later task. */
 export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud: Hud, _leave: () => void, ctx: { worldId: string; token: string; local?: boolean } = { worldId: '', token: '' }) {
@@ -36,7 +40,11 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
   const panel = new InventoryPanel(ui, {
     icon: (item) => hud.icon(item),
     onMove: (f, t) => b.moveSlot(f, t),
-    onCraft: (id) => { b.craft(id); sfx.play('craft'); },
+    onCraft: (id) => {
+      b.craft(id); sfx.play('craft');
+      const out = recipeById(id)?.out.item;
+      if (out != null && HOLD_AFTER_CRAFT.has(out)) holdNext = { item: out, until: performance.now() + 3000 };
+    },
     onClose: () => toggle(false),
   });
   const toggle = (open = !panel.open) => {
@@ -45,7 +53,23 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
     if (open) { panel.update(b.inventory, near()); panel.show(); game.input.enabled = false; document.exitPointerLock?.(); }
     else { panel.hide(); game.input.enabled = true; }
   };
-  const refresh = () => { hud.setHotbar(b.inventory.slice(0, 8), b.selected); panel.update(b.inventory, near()); };
+  // a crafted station, chest, sign... goes straight into the hand, with a hint on how to set it down
+  let holdNext: { item: number; until: number } | null = null;
+  const placeHint = () => document.body.classList.contains('is-touch') ? '놓을 곳을 짧게 톡 하세요'
+    : game.input.mode === 'drag' ? '가방을 닫고 놓을 곳을 길게 클릭하세요' : '가방을 닫고 놓을 곳을 보며 오른쪽 클릭하세요';
+  const holdCrafted = () => {
+    if (!holdNext) return;
+    if (performance.now() > holdNext.until) { holdNext = null; return; }
+    const item = holdNext.item, name = ITEMS[item]?.name ?? '';
+    const plan = holdPlan(b.inventory, b.selected, item);
+    if (!plan) return; // not in the bag yet: wait for the next update
+    if (plan.kind === 'move') { b.moveSlot(plan.from, plan.to); b.selected = plan.to; return; } // the move comes back as another update
+    holdNext = null;
+    if (plan.kind === 'full') { hud.toast(`${name}${josa(name, '이', '가')} 가방에 들어갔어요. 핫바(1~8)에 빈칸을 만들고 옮겨 주세요`, 5000); return; }
+    if (b.selected !== plan.slot) b.onHotbar(plan.slot);
+    hud.toast(`${name}${josa(name, '을', '를')} 손에 들었어요. ${placeHint()}`, 5000);
+  };
+  const refresh = () => { hud.setHotbar(b.inventory.slice(0, 8), b.selected); panel.update(b.inventory, near()); holdCrafted(); };
   b.listeners.inv = refresh;
   let deathEl: HTMLElement | null = null;
   let lastHp = b.stats.hp;
@@ -95,6 +119,12 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
     const next = nextJournal(b.journal);
     hud.toast(`탐험 기록: ${fresh.map(journalTitle).join(', ')}${next ? ` · 다음: ${next.hint}` : ' · 모두 찾았어요!'}`, 5000);
   };
+  const map = new Minimap(ui, {
+    store: game.world.store, meta: game.atlasMeta, avg: game.tileAvg,
+    player: () => ({ x: game.player.body.pos[0], z: game.player.body.pos[2], yaw: game.player.yaw }),
+    friends: () => b.remotes.positions(),
+    signText: (x, y, z) => b.signs.textAt(x, y, z),
+  });
   b.actionHook = (a) => {
     if (chat.open) return;
     if (room.journalOpen) { if (a === 'journal' || a === 'menu') room.toggleJournal(false); return; }
@@ -102,6 +132,7 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
     else if (a === 'inventory') toggle();
     else if (a === 'chat' && !panel.open) chat.openInput();
     else if (a === 'menu' && panel.open) toggle(false);
+    else if (a === 'map' && !panel.open) map.cycle();
   };
   hud.setBarsWanted(!b.creative);
   installIngameUi(ui, game, { leave: _leave, hud, touchButtons: ['inventory', 'chat', 'journal'], canFly: () => b.creative && !b.spectator, creative: b.creative });

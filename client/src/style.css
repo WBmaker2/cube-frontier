@@ -23,11 +23,14 @@ html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webk
 .slot.sel{border-color:var(--amber);box-shadow:0 0 0 3px rgba(220,191,134,.28)}
 .slot .cnt{position:absolute;right:6px;bottom:2px;font-size:11px;font-weight:700}
 .slot canvas{width:26px;height:26px;image-rendering:pixelated}
-.bars{position:fixed;left:236px;bottom:30px;width:180px;pointer-events:none}
+.bars{position:fixed;left:236px;bottom:30px;width:236px;pointer-events:none}
+.barrow{display:flex;align-items:center;gap:6px;pointer-events:auto}.barrow[hidden]{display:none}.barrow .bar{flex:1}
+.blabel{flex:0 0 52px;font-size:11px;font-weight:600;color:#f1ece2;text-shadow:0 1px 2px rgba(0,0,0,.8);white-space:nowrap}.blabel b{display:inline-block;width:15px;font-weight:400}
+.barrow.hp .blabel b{color:#e28c90}.barrow.st .blabel b{color:#e8c77f}
 .bar{height:8px;border-radius:4px;background:rgba(0,0,0,.4);margin:6px 0;overflow:hidden}
 .bar>i{display:block;height:100%}.bar.hp>i{background:#c56a6e}.bar.st>i{background:#cfb06e}.bar.air>i{background:#7ba7c2}.bar[hidden]{display:none}
 .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--panel);padding:8px 14px;border-radius:10px;font-size:14px;pointer-events:none}
-.info{position:fixed;right:10px;top:8px;font-size:12px;opacity:.7;pointer-events:none;text-align:right}
+.info{position:fixed;right:10px;top:calc(var(--mapsz,0px) + 52px);font-size:12px;opacity:.7;pointer-events:none;text-align:right}
 .invpanel{position:fixed;inset:0;display:flex;flex-wrap:wrap;align-content:flex-start;gap:18px;align-items:flex-start;justify-content:center;padding:max(6vh,calc(56px + var(--st))) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));box-sizing:border-box;background:rgba(6,16,20,.55);overflow:auto}
 .ipanel{box-sizing:border-box;max-width:min(420px,100%);background:var(--panel);border:1px solid rgba(220,191,134,.2);border-radius:16px;padding:14px 16px;max-width:420px}
 .ipanel h3{margin:0 0 6px;color:var(--amber)}
@@ -106,9 +109,10 @@ body.is-touch .hotbar[hidden]{display:none}
 body.is-touch .hotbar .slot{position:relative;left:auto!important;top:auto!important;width:var(--slot);height:var(--slot);border-radius:12px;box-sizing:border-box}
 body.is-touch .bars{left:50%;transform:translateX(-50%);bottom:calc(var(--slot) + 14px + var(--sb));width:min(220px,50vw)}
 body.is-touch .bar{height:6px;margin:4px 0}
+body.is-touch .bars{width:min(260px,62vw)}body.is-touch .blabel{flex-basis:44px;font-size:10px}
 body.is-touch .chat{left:calc(10px + var(--sl));right:auto;top:calc(60px + var(--st));bottom:auto;width:min(360px,46vw)}
 body.is-touch .chatline{font-size:12px}
-body.is-touch .info{top:calc(8px + var(--st));right:calc(10px + var(--sr))}
+body.is-touch .info{top:calc(var(--mapsz,0px) + 52px + var(--st));right:calc(10px + var(--sr))}
 body.is-touch .goal{top:calc(56px + var(--st))}
 @media (max-width:420px){body.is-touch{--slot:38px}body.is-touch .chat{width:calc(100vw - 20px)}}
 @media (max-height:430px){body.is-touch{--slot:40px}}
@@ -149,3 +153,14 @@ body.is-touch .item-name{bottom:calc(var(--slot) + 40px + var(--sb))}
 .btn.danger{border-color:#e3a38c;color:#e3a38c}
 @media (max-width:520px){.world-row{flex-wrap:wrap}.world-row .grow{flex:1 1 100%}}
 .jnext{margin:6px 0 10px;color:var(--amber)}
+/* help button and card */
+.helpbtn{position:fixed;right:calc(10px + var(--sr));top:calc(var(--mapsz,0px) + 16px + var(--st));background:var(--panel);color:inherit;border:1px solid rgba(220,191,134,.35);border-radius:10px;padding:6px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.helpbtn:hover,.helpbtn:focus-visible{border-color:#dcbf86}
+.help-screen{background:rgba(10,16,18,.55);z-index:20}
+.help-card{max-width:min(94vw,600px);text-align:left}
+.help-card h3{margin:16px 0 6px;font-size:15px;color:#dcbf86}
+.help-card .keys-help{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+.help-card kbd{white-space:nowrap}
+.help-card .btn{margin-top:18px;width:100%}
+.minimap{position:fixed;right:calc(10px + var(--sr));top:calc(8px + var(--st));border-radius:10px;border:2px solid rgba(220,191,134,.55);box-shadow:0 4px 14px rgba(0,0,0,.35);image-rendering:pixelated;cursor:pointer}
+.minimap[hidden]{display:none}

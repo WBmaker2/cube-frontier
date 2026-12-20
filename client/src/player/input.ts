@@ -1,10 +1,10 @@
 import type { MoveInput } from './physics';
 
 export type InputMode = 'mouse' | 'touchpad' | 'drag';
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'down' | 'inventory' | 'chat' | 'fly' | 'menu' | 'journal' | 'screenshot';
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'down' | 'inventory' | 'chat' | 'fly' | 'menu' | 'journal' | 'screenshot' | 'help' | 'map';
 export const DEFAULT_KEYS: Record<Action, string> = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', down: 'ControlLeft',
-  inventory: 'KeyE', chat: 'Enter', fly: 'KeyF', menu: 'Escape', journal: 'KeyJ', screenshot: 'KeyP',
+  inventory: 'KeyE', chat: 'Enter', fly: 'KeyF', menu: 'Escape', journal: 'KeyJ', screenshot: 'KeyP', help: 'KeyH', map: 'KeyM',
 };
 
 const NO_EXT = Object.freeze({ forward: 0, strafe: 0, jump: false, sprint: false, down: false });

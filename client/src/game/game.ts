@@ -80,6 +80,11 @@ export class Game {
   infoMode: 'off' | 'coords' | 'full' = 'coords';
   /** Menu key (Esc by default); `free` is false when a panel or the pause card already had the keyboard. */
   onMenu: ((free: boolean) => void) | null = null;
+  /** Help key (H by default). */
+  onHelp: ((free: boolean) => void) | null = null;
+  /** Average colour of each atlas tile (RGBA, n×n tiles), for the minimap. Null where no 2D canvas exists. */
+  readonly tileAvg: Uint8Array | null;
+  get atlasMeta(): AtlasMeta { return this.opts.atlas.meta; }
 
   constructor(readonly canvas: HTMLCanvasElement, public backend: GameBackend, private opts: GameOptions) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
@@ -91,6 +96,7 @@ export class Game {
     tex.needsUpdate = true;
     const px = atlasPixels(opts.atlas.image, opts.atlas.meta.size);
     const avg = px ? averageTiles(px, opts.atlas.meta.size, opts.atlas.meta.tile) : null;
+    this.tileAvg = avg;
     this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist, avg, opts.template);
     this.viewModel = new ViewModel(tilePixelsFrom(px, opts.atlas.meta), opts.atlas.meta.tile);
     this.viewTarget = opts.viewDist;
@@ -114,6 +120,7 @@ export class Game {
         this.backend.onAction?.(this, a);
         if (a === 'menu') this.onMenu?.(free);
         if (a === 'screenshot' && free) void saveScreenshot(this);
+        if (a === 'help') this.onHelp?.(free);
       },
       onHotbar: (i) => this.backend.onHotbar?.(i),
       onHotbarScroll: (d) => this.backend.onHotbarScroll?.(d),

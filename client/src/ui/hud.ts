@@ -5,6 +5,12 @@ import type { AtlasMeta } from '../render/atlas';
 import { iconTile } from '../render/tiles';
 import { BLOCKS, type Block } from '@shared/blocks';
 
+/** One labelled stat bar: an icon and a short name, so players know what the colour means. */
+function barRow(kind: string, icon: string, name: string, bar: HTMLElement): HTMLElement {
+  const b = bar.classList.contains('bar') ? bar : h('div', { class: `bar ${kind}` }, bar);
+  return h('div', { class: `barrow ${kind}` }, h('span', { class: 'blabel', 'aria-hidden': 'true' }, h('b', {}, icon), name), b);
+}
+
 /** Bottom-left circular hotbar (8 slots on an arc) + thin HP/stamina bars (design §8). */
 export class Hud {
   root = h('div');
@@ -12,6 +18,9 @@ export class Hud {
   private bars = h('div', { class: 'bars' });
   private hp = h('i'); private st = h('i'); private air = h('i');
   private airBar = h('div', { class: 'bar air', hidden: true }, this.air);
+  private hpRow = barRow('hp', '❤', '체력', this.hp);
+  private stRow = barRow('st', '⚡', '기력', this.st);
+  private airRow = barRow('air', '💧', '숨', this.airBar);
   private info = h('div', { class: 'info', 'aria-hidden': 'true' });
   private itemName = h('div', { class: 'item-name', role: 'status', 'aria-live': 'polite' });
   private itemNameTimer: ReturnType<typeof setTimeout> | null = null;
@@ -27,7 +36,8 @@ export class Hud {
   onSelect: (i: number) => void = () => {};
 
   constructor(parent: HTMLElement, private atlas: { meta: AtlasMeta; image: TexImageSource | ImageData }) {
-    this.bars.append(h('div', { class: 'bar hp' }, this.hp), h('div', { class: 'bar st' }, this.st), this.airBar);
+    this.airRow.hidden = true;
+    this.bars.append(this.hpRow, this.stRow, this.airRow);
     this.hot.setAttribute('role', 'toolbar'); this.hot.setAttribute('aria-label', '손에 든 물건 (1~8)');
     this.root.append(h('div', { class: 'crosshair', 'aria-hidden': 'true' }), this.hot, this.bars, this.info, this.itemName);
     parent.append(this.root);
@@ -93,7 +103,11 @@ export class Hud {
   setStats(hp: number, stamina: number, air = 10) {
     this.hp.style.width = `${(hp / 10) * 100}%`;
     this.st.style.width = `${(stamina / 10) * 100}%`;
-    this.airBar.hidden = air >= 10;
+    this.airBar.hidden = this.airRow.hidden = air >= 10;
+    const r = (v: number) => Math.max(0, Math.round(v));
+    this.hpRow.title = `체력 ${r(hp)}/10: 0이 되면 쓰러져요. 기력이 넉넉하면 천천히 다시 차요.`;
+    this.stRow.title = `기력(배부름) ${r(stamina)}/10: 달리기·점프·캐기로 줄고 음식으로 채워요.`;
+    this.airRow.title = `숨 ${r(air)}/10: 물속에서 줄어요. 0이 되면 체력이 닳아요.`;
     this.air.style.width = `${(Math.max(0, air) / 10) * 100}%`;
   }
   /** Spectators hold nothing: hide the hotbar and the bars. */
