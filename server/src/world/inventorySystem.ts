@@ -1,10 +1,12 @@
 import { C, S } from '../../../shared/src/protocol';
-import { ITEMS, mineTimeMs } from '../../../shared/src/items';
+import { ITEMS, mineTimeMs, toolItem, daggerItem, Tier } from '../../../shared/src/items';
 import { addItem, wearTool, blockDrop, moveSlot, normalizeSlots, takeFromSlot, type Inventory } from '../../../shared/src/inventory';
 import { craft, stationsNear } from '../../../shared/src/recipes';
 import type { WorldCore, PlayerState } from './WorldCore';
 
 import { Block, BLOCKS, placeItem } from '../../../shared/src/blocks';
+/** Wooden hammer, axe, shovel and dagger. */
+export const STARTER_KIT = [toolItem('hammer', Tier.Wood), toolItem('axe', Tier.Wood), toolItem('shovel', Tier.Wood), daggerItem(Tier.Wood)];
 const CREATIVE_HOTBAR = [Block.MossDirt, Block.Greystone, Block.SilverBirchPlank, Block.RedMaplePlank, Block.Glass, Block.Wool, Block.LanternShroom, Block.Cobble];
 /** Never in the creative bag: not placeable, or ore veins and the (decorative) chest, so the 36-slot bag holds everything else. */
 const NOT_IN_PALETTE = new Set<number>([Block.Air, Block.Water, Block.BoilingMud, Block.Deepstone, Block.SoulChest, Block.CopperVein, Block.IronVein, Block.SapphireVein, Block.Chest]);
@@ -23,6 +25,8 @@ export function installInventory(core: WorldCore) {
     canBreak: (p, b, slot) => core.mode === 'creative' || core.now - (lastBreak.get(p) ?? -Infinity) >= mineTimeMs(b, held(p, slot)) * MINE_MARGIN,
     onJoin: (p) => {
       p.inventory = normalizeSlots(p.inventory);
+      // a survival player with nothing at all (new, or came back empty-handed) gets wooden tools to start with
+      if (core.mode !== 'creative' && p.inventory.every((s) => !s)) STARTER_KIT.forEach((item, i) => { p.inventory[i] = { item, count: 1, durability: ITEMS[item].tool!.durability }; });
       if (core.mode === 'creative') {
         if (p.inventory.every((s) => !s)) CREATIVE_HOTBAR.forEach((b, i) => { p.inventory[i] = { item: b, count: 64 }; });
         // blocks added in later versions appear in empty bag slots

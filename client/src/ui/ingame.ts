@@ -34,7 +34,7 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
   game.onScreenshot = () => opts.hud?.toast('스크린샷을 기기에 저장했어요 (다운로드 폴더).', 3000);
   setTouch(touchWanted(s));
   if (touch) opts.hud?.toast(TOUCH_HINT, 7000);
-  else if (game.input.mode === 'drag') opts.hud?.toast('화면을 끌어 둘러보기 · 짧게 클릭 부수기 · 길게 클릭 놓기 · Esc 메뉴', 7000);
+  else if (game.input.mode === 'drag') opts.hud?.toast('화면을 끌어 둘러보기 · 클릭을 여러 번 해서 부수기 · 길게 클릭 놓기 · Esc 메뉴', 7000);
 
   // Mouse modes need a click before the mouse is captured: say so in the middle of the screen until it is.
   let start: HTMLElement | null = null;
@@ -44,7 +44,7 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
     const k = game.input.keys;
     const help: [string, string][] = [
       [[k.forward, k.left, k.back, k.right].map(keyLabel).join(' '), '이동'], [keyLabel(k.jump), '점프'],
-      ['왼쪽 클릭 (꾹)', '부수기'], ['오른쪽 클릭', '놓기'], ['1~8 · 휠', '물건 고르기'],
+      ['왼쪽 클릭 (꾹 또는 여러 번)', '부수기'], ['오른쪽 클릭', '놓기'], ['1~8 · 휠', '물건 고르기'],
       ...(opts.touchButtons?.includes('inventory') ? [[keyLabel(k.inventory), '가방·제작'], [keyLabel(k.chat), '채팅'], [keyLabel(k.journal), '탐험 기록']] as [string, string][] : []),
       ...(opts.creative || opts.canFly?.() ? [[keyLabel(k.fly), '비행']] as [string, string][] : []),
       [keyLabel(k.screenshot), '스크린샷'], [keyLabel(k.menu), '메뉴'],

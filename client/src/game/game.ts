@@ -198,7 +198,7 @@ export class Game {
     }
     this.lastPos = [...p];
     const t = this.player.target;
-    if (t && this.player.mineProgress > 0) sfx.block('dig', s.get(t.hit[0], t.hit[1], t.hit[2]));
+    if (t && this.player.digging && this.player.mineProgress > 0) sfx.block('dig', s.get(t.hit[0], t.hit[1], t.hit[2]));
   }
 
   private frame(dt: number) {

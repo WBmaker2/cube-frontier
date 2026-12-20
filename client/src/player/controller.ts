@@ -17,6 +17,10 @@ export interface BlockActions {
 }
 
 export const EYE = 1.62;
+/** Seconds digging continues after a click is released. */
+export const SWING = 0.3;
+/** Seconds a half-dug block keeps its progress without being hit. */
+export const KEEP_PROGRESS = 2;
 
 export class PlayerController {
   body: PlayerBody;
@@ -28,8 +32,11 @@ export class PlayerController {
   target: RayHit | null = null;
   /** Facing used to turn steps when placing them. */
   yaw = 0;
-  private mining: { key: string; t: number; need: number } | null = null;
+  private mining: { key: string; t: number; need: number; idle: number } | null = null;
+  /** The break button is down (held, or a click being handled). */
   breaking = false;
+  /** Digging goes on for a moment after each click, so clicking again and again works like holding. */
+  private swing = 0;
   sprintAllowed = true;
   sprinting = false;
   onLand: (fall: number) => void = () => {};
@@ -67,15 +74,25 @@ export class PlayerController {
 
   /** 0..1 progress of the block being mined, for the crack overlay. */
   get mineProgress() { return this.mining ? Math.min(1, this.mining.t / this.mining.need) : 0; }
+  /** Digging right now (held, or just clicked). */
+  get digging() { return this.breaking || this.swing > 0; }
 
   private updateMining(dt: number) {
-    if (!this.breaking || !this.target) { this.mining = null; return; }
+    this.swing = this.breaking ? SWING : Math.max(0, this.swing - dt);
+    if (!this.target) { this.mining = null; return; }
     const [x, y, z] = this.target.hit;
     const key = `${x},${y},${z}`;
+    if (!this.digging) {
+      // between clicks the crack stays a little while, so the next click carries on
+      if (this.mining) { this.mining.idle += dt; if (this.mining.idle > KEEP_PROGRESS || this.mining.key !== key) this.mining = null; }
+      return;
+    }
     if (!this.mining || this.mining.key !== key) {
       const need = mineTimeMs(this.world.get(x, y, z), this.actions.heldItem()) / 1000;
-      this.mining = { key, t: 0, need };
+      this.mining = { key, t: 0, need, idle: 0 };
     }
+    // never faster than real time: the server checks the time between breaks
+    this.mining.idle = 0;
     this.mining.t += dt;
     if (this.mining.t >= this.mining.need) {
       this.actions.breakBlock(x, y, z);
