@@ -171,3 +171,5 @@ body.is-touch .lowalert{bottom:calc(var(--slot) + 70px + var(--sb));font-size:11
 .htabs{display:flex;gap:6px;margin:4px 0 6px}
 .htab{flex:1;padding:8px 6px;border-radius:10px;border:1px solid rgba(220,191,134,.35);background:rgba(0,0,0,.25);color:inherit;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .htab.on{background:var(--teal);border-color:var(--amber)}
+.recipe.locked{box-sizing:border-box;opacity:.6;cursor:default;border-style:dashed}.recipe.locked .rneeds{text-align:right}.recipe.locked:hover{border-color:rgba(232,241,239,.2)}.recipe.locked .rneeds{color:#e8b89a}
+.almost-title{margin-top:14px;font-weight:700;opacity:.9}
