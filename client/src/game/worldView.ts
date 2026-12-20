@@ -15,7 +15,8 @@ export class WorldView {
   readonly store = new ChunkStore();
   readonly manager: ChunkManager;
   readonly meshes: ChunkMeshes;
-  private dirty = new Set<string>();
+  /** Sub-chunks waiting to be meshed, with their coordinates kept so the per-frame pick needs no string parsing. */
+  private dirty = new Map<string, [number, number, number]>();
   private meshing = new Set<string>();
   private version = new Map<string, number>();
   private genPool: WorkerPool<object, { data: Uint8Array }>;
@@ -36,7 +37,7 @@ export class WorldView {
     });
     this.store.onChange((cx, cy, cz) => {
       const k = subKey(cx, cy, cz);
-      this.dirty.add(k);
+      this.dirty.set(k, [cx, cy, cz]);
       this.version.set(k, (this.version.get(k) ?? 0) + 1);
     });
   }
@@ -54,10 +55,17 @@ export class WorldView {
   update(pos: [number, number, number], budget = 4) {
     this.manager.update(pos);
     if (this.meshing.size >= 6) return;
-    const cand = [...this.dirty].map((k) => { const [x, y, z] = k.split(',').map(Number); return { k, x, y, z, d: Math.hypot(x * 16 + 8 - pos[0], (y * 16 + 8 - pos[1]) * 0.5, z * 16 + 8 - pos[2]) }; })
-      .filter((c) => !this.meshing.has(c.k) && this.ready(c.x, c.y, c.z))
-      .sort((a, b) => a.d - b.d);
-    for (const c of cand.slice(0, budget)) this.mesh(c.k, c.x, c.y, c.z);
+    // keep only the `budget` nearest ready sub-chunks (no full sort of everything that is dirty)
+    const best: { k: string; x: number; y: number; z: number; d: number }[] = [];
+    for (const [k, [x, y, z]] of this.dirty) {
+      if (this.meshing.has(k)) continue;
+      const d = Math.hypot(x * 16 + 8 - pos[0], (y * 16 + 8 - pos[1]) * 0.5, z * 16 + 8 - pos[2]);
+      if (best.length === budget && d >= best[best.length - 1].d) continue;
+      if (!this.ready(x, y, z)) continue;
+      best.push({ k, x, y, z, d }); best.sort((a, b) => a.d - b.d);
+      if (best.length > budget) best.pop();
+    }
+    for (const c of best) this.mesh(c.k, c.x, c.y, c.z);
   }
 
   private mesh(k: string, cx: number, cy: number, cz: number) {
@@ -75,7 +83,7 @@ export class WorldView {
     this.meshPool.run(req).then((res) => {
       this.meshing.delete(k);
       if (!this.store.hasSub(cx, cy, cz)) return;
-      if (this.version.get(k) !== ver) { this.dirty.add(k); return; }
+      if (this.version.get(k) !== ver) { this.dirty.set(k, [cx, cy, cz]); return; }
       this.meshes.set(k, cx, cy, cz, res.opaque, res.transparent);
     });
   }

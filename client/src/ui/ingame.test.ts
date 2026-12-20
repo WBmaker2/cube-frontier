@@ -33,3 +33,18 @@ test('a menu key that closed a panel does not open the pause card', () => {
   r.dispose();
   expect(game.onMenu).toBeNull();
 });
+
+test('mouse mode shows a click-to-start card with the controls until the mouse is captured', () => {
+  localStorage.setItem('cf-settings', JSON.stringify({ inputMode: 'mouse', touchControls: 'off' }));
+  const ui = document.createElement('div');
+  const game = fakeGame('mouse');
+  const r = installIngameUi(ui, game, { leave() {}, creative: true });
+  const card = ui.querySelector('.start-card') as HTMLElement;
+  expect(card).not.toBeNull();
+  expect(card.textContent).toContain('W A S D');
+  expect(card.textContent).toContain('비행');
+  card.click();
+  expect(game.input.requestLock).toHaveBeenCalled();
+  expect(ui.querySelector('.start-card')).toBeNull();
+  r.dispose();
+});

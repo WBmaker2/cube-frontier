@@ -24,6 +24,14 @@ export interface GameBackend {
   dispose?(): void;
 }
 
+/** Pure rule for automatic view distance (min 2). `goodFor` = seconds in a row at 50+ fps. */
+export function nextViewDist(fps: number, view: number, target: number, goodFor: number, window: number): { view: number; goodFor: number } {
+  if (fps < 25) return { view: Math.max(2, Math.min(view, view - 1)), goodFor: 0 };
+  if (fps < 50 || view >= target) return { view: Math.min(view, Math.max(target, 2)), goodFor: 0 };
+  const g = goodFor + window;
+  return g >= 10 ? { view: view + 1, goodFor: 0 } : { view, goodFor: g };
+}
+
 export interface GameOptions { seed: number; spawn: [number, number, number]; viewDist: number; renderScale: number; inputMode: InputMode; sensitivity: number; atlas: { meta: AtlasMeta; image: TexImageSource | ImageData } }
 
 export class Game {
@@ -41,6 +49,8 @@ export class Game {
   running = false;
   private raf = 0;
   onFrame: (dt: number) => void = () => {};
+  /** Corner text setting (settings → 화면 정보). */
+  infoMode: 'off' | 'coords' | 'full' = 'coords';
   /** Menu key (Esc by default); `free` is false when a panel or the pause card already had the keyboard. */
   onMenu: ((free: boolean) => void) | null = null;
 
@@ -55,6 +65,7 @@ export class Game {
     const px = atlasPixels(opts.atlas.image, opts.atlas.meta.size);
     const avg = px ? averageTiles(px, opts.atlas.meta.size, opts.atlas.meta.tile) : null;
     this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist, avg);
+    this.viewTarget = opts.viewDist;
     this.scene.add(this.world.meshes.group, this.overlay);
     this.highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)), new THREE.LineBasicMaterial({ color: 0xece3c8, transparent: true, opacity: 0.7 }));
     this.highlight.visible = false;
@@ -159,13 +170,20 @@ export class Game {
     this.trackFps(dt);
   }
 
-  /** Design §6: if the 3 s average drops under 25 fps, shrink view distance by one (min 2). */
+  /** The player's chosen view distance; automatic lowering never goes back above it. */
+  viewTarget = 4;
+  private goodFor = 0;
+  /** Design §6 plus recovery: under 25 fps (3 s average) view shrinks by one; 10 s at 50+ fps grows it back towards the setting. */
   private trackFps(dt: number) {
     const a = this.fpsAcc; a.t += dt; a.frames++;
     if (a.t >= 3) {
       this.fps = a.frames / a.t;
-      if (this.fps < 25 && this.world.manager.viewDist > 2) this.world.manager.setViewDistance(this.world.manager.viewDist - 1);
+      const m = this.world.manager;
+      const r = nextViewDist(this.fps, m.viewDist, this.viewTarget, this.goodFor, a.t);
+      this.goodFor = r.goodFor;
+      if (r.view !== m.viewDist) m.setViewDistance(r.view);
       a.t = 0; a.frames = 0;
     }
   }
+
 }

@@ -8,6 +8,16 @@ export function loadAccount(): Account | null {
 }
 export function saveAccount(a: Account | null) { try { a ? localStorage.setItem(KEY, JSON.stringify(a)) : localStorage.removeItem(KEY); } catch { /* storage blocked */ } }
 
+const WORDS_KEY = 'cf-recovery';
+/**
+ * Recovery words kept on this device so they can be shown again (settings). The token that already sits in the
+ * same storage gives the same access, so keeping the words here adds little risk; they matter when storage is wiped.
+ */
+export function saveRecoveryWords(words: string[] | null) { try { words ? localStorage.setItem(WORDS_KEY, JSON.stringify(words)) : localStorage.removeItem(WORDS_KEY); } catch { /* storage blocked */ } }
+export function loadRecoveryWords(): string[] | null {
+  try { const w = JSON.parse(localStorage.getItem(WORDS_KEY) || 'null'); return Array.isArray(w) && w.length === 4 && w.every((x) => typeof x === 'string') ? w : null; } catch { return null; }
+}
+
 export const ERROR_TEXT: Record<string, string> = {
   LENGTH: '닉네임은 2~12자로 지어 주세요.', BANNED_WORD: '쓸 수 없는 낱말이 들어 있어요.', CHARS: '한글, 영어, 숫자만 쓸 수 있어요.',
   LIMIT_PER_PLAYER: '월드는 한 사람당 3개까지 만들 수 있어요.', LIMIT_TOTAL: '서버에 월드가 가득 찼어요. 관리자에게 문의하세요.',

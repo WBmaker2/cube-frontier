@@ -1,6 +1,7 @@
 import { h } from './dom';
 import type { Game } from '../game/game';
-import { applySettings, loadSettings, showSettings, touchWanted, TOUCH_HINT } from './settings';
+import { applySettings, loadSettings, showSettings, touchWanted, keyLabel, TOUCH_HINT } from './settings';
+import { navStay } from './nav';
 import { TouchControls, type TouchButton } from '../player/touch';
 import type { Hud } from './hud';
 
@@ -8,7 +9,7 @@ import type { Hud } from './hud';
  * Shared in-game UI for single and multiplayer: applies settings, adds touch controls on touch screens,
  * and shows a pause card when the mouse is released (Esc) so the player can open settings or leave.
  */
-export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () => void; hud?: Hud; touchButtons?: TouchButton[]; canFly?: () => boolean }) {
+export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () => void; hud?: Hud; touchButtons?: TouchButton[]; canFly?: () => boolean; creative?: boolean }) {
   const s = loadSettings();
   applySettings(game, s);
   // tapping a hotbar slot selects it (the hotbar only takes taps while touch controls are on)
@@ -30,13 +31,38 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
   };
   setTouch(touchWanted(s));
   if (touch) opts.hud?.toast(TOUCH_HINT, 7000);
+  else if (game.input.mode === 'drag') opts.hud?.toast('화면을 끌어 둘러보기 · 짧게 클릭 부수기 · 길게 클릭 놓기 · Esc 메뉴', 7000);
+
+  // Mouse modes need a click before the mouse is captured: say so in the middle of the screen until it is.
+  let start: HTMLElement | null = null;
+  const hideStart = () => { start?.remove(); start = null; };
+  const showStart = () => {
+    if (start || touch || game.input.mode === 'drag' || document.pointerLockElement) return;
+    const k = game.input.keys;
+    const help: [string, string][] = [
+      [[k.forward, k.left, k.back, k.right].map(keyLabel).join(' '), '이동'], [keyLabel(k.jump), '점프'],
+      ['왼쪽 클릭 (꾹)', '부수기'], ['오른쪽 클릭', '놓기'], ['1~8 · 휠', '물건 고르기'],
+      ...(opts.touchButtons?.includes('inventory') ? [[keyLabel(k.inventory), '가방·제작'], [keyLabel(k.chat), '채팅'], [keyLabel(k.journal), '탐험 기록']] as [string, string][] : []),
+      ...(opts.creative || opts.canFly?.() ? [[keyLabel(k.fly), '비행']] as [string, string][] : []),
+      [keyLabel(k.menu), '메뉴'],
+    ];
+    start = h('div', { class: 'screen start-card', role: 'button', tabindex: '0', 'aria-label': '클릭해서 시작',
+      onclick: () => { hideStart(); game.input.requestLock(); },
+      onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hideStart(); game.input.requestLock(); } } },
+      h('div', { class: 'card' }, h('h2', { class: 'title' }, '클릭해서 시작'),
+        h('div', { class: 'keys-help' }, ...help.flatMap(([key, what]) => [h('kbd', {}, key), h('span', {}, what)]))));
+    ui.append(start);
+    start.focus();
+  };
+  showStart();
 
   let pause: HTMLElement | null = null;
   const closePause = () => { pause?.remove(); pause = null; game.input.enabled = true; };
   const openPause = () => {
     if (pause) return;
     game.input.enabled = false;
-    pause = h('div', { class: 'screen pause' }, h('div', { class: 'card' },
+    hideStart();
+    pause = h('div', { class: 'screen pause' }, h('div', { class: 'card', role: 'dialog', 'aria-label': '잠깐 멈춤' },
       h('h2', { class: 'title' }, '잠깐 멈춤'),
       h('button', { class: 'btn', onclick: () => { closePause(); if (!touch) game.input.requestLock(); } }, '계속하기'),
       h('button', { class: 'btn alt', onclick: () => {
@@ -48,6 +74,7 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
     ui.append(pause);
   };
   const onLock = () => {
+    if (document.pointerLockElement) hideStart();
     // lost the lock while playing (Esc) and no panel/chat has taken over → pause
     if (!document.pointerLockElement && game.input.mode !== 'drag' && game.input.enabled && game.running) openPause();
   };
@@ -59,7 +86,10 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
     if (pause) { if (lockFree && !ui.querySelector('.pause-settings')) closePause(); }
     else if (free && game.running) openPause();
   };
+  // browser Back opens the pause card instead of leaving the page
+  navStay(() => { if (game.running && !pause) openPause(); });
   const dispose = () => {
+    hideStart();
     document.removeEventListener('pointerlockchange', onLock);
     game.onMenu = null;
     closePause(); setTouch(false);

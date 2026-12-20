@@ -5,6 +5,7 @@ import { InventoryPanel } from './inventoryPanel';
 import { h } from './dom';
 import { sfx } from '../audio';
 import { installIngameUi } from './ingame';
+import { infoLines } from './settings';
 import { ChatBox, parseChatInput, CHAT_HELP } from './chat';
 import { api, errorText } from '../net/api';
 import { stationsNear } from '@shared/recipes';
@@ -71,7 +72,8 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
     else if (a === 'chat' && !panel.open) chat.openInput();
     else if (a === 'menu' && panel.open) toggle(false);
   };
-  installIngameUi(ui, game, { leave: _leave, hud, touchButtons: ['inventory', 'chat', 'journal'], canFly: () => b.creative && !b.spectator });
+  hud.setBarsWanted(!b.creative);
+  installIngameUi(ui, game, { leave: _leave, hud, touchButtons: ['inventory', 'chat', 'journal'], canFly: () => b.creative && !b.spectator, creative: b.creative });
   refresh();
-  game.onFrame = () => hud.setInfo([`${Math.round(game.fps)} fps · 시야 ${game.world.manager.viewDist}`, `접속 ${b.remotes.names().length + 1}명`]);
+  game.onFrame = () => hud.setInfo(infoLines(game.infoMode, { fps: game.fps, viewDist: game.world.manager.viewDist, pos: game.player.body.pos, online: b.remotes.names().length + 1 }));
 }
