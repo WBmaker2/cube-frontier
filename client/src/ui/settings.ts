@@ -11,10 +11,12 @@ export type Settings = {
   touchControls: 'auto' | 'on' | 'off'; volume: number;
   /** Corner text: nothing, position (handy in class), or position + frame rate. */
   info: InfoMode;
+  /** Night monsters in new single-player survival worlds (the open world's own setting is changed in game). */
+  monsters: boolean;
 };
 export type InfoMode = 'off' | 'coords' | 'full';
 export const DEFAULT_SETTINGS: Settings = {
-  viewDist: 4, renderScale: 1, sensitivity: 0.0025, inputMode: 'mouse', colorBlind: 'off', shake: true, keys: { ...DEFAULT_KEYS }, touchControls: 'auto', volume: 0.6, info: 'coords',
+  viewDist: 4, renderScale: 1, sensitivity: 0.0025, inputMode: 'mouse', colorBlind: 'off', shake: true, keys: { ...DEFAULT_KEYS }, touchControls: 'auto', volume: 0.6, info: 'coords', monsters: true,
 };
 const KEY = 'cf-settings';
 const MODES: InputMode[] = ['mouse', 'touchpad', 'drag'];
@@ -48,6 +50,7 @@ export function loadSettings(): Settings {
     touchControls: ['auto', 'on', 'off'].includes(raw.touchControls) ? raw.touchControls : d.touchControls,
     volume: clamp(raw.volume, 0, 1, d.volume),
     info: ['off', 'coords', 'full'].includes(raw.info) ? raw.info : d.info,
+    monsters: typeof raw.monsters === 'boolean' ? raw.monsters : d.monsters,
   };
 }
 export function saveSettings(s: Settings) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage blocked */ } }
@@ -141,6 +144,21 @@ export function showSettings(ui: HTMLElement, back: () => void, game?: Game) {
     }
   };
   drawKeys();
+  /**
+   * Night monsters: in a survival world you own, this changes that world now (and is remembered for new worlds);
+   * elsewhere it is the choice for new single-player survival worlds.
+   */
+  const monsterRow = () => {
+    const w = game?.backend.monsterSetting?.();
+    const opts: ['1' | '0', string][] = [['1', '나와요'], ['0', '안 나와요']];
+    if (w?.survival && !w.canChange) {
+      const el = select(opts, w.on ? '1' : '0', () => {}); el.disabled = true;
+      return h('div', {}, row('밤 몬스터', el), h('p', { class: 'note' }, '이 월드는 월드 주인이 정해요.'));
+    }
+    const val = w?.survival ? w.on : s.monsters;
+    const el = select(opts, val ? '1' : '0', (v) => { s.monsters = v === '1'; if (w?.survival) game!.backend.setMonsters?.(v === '1'); });
+    return h('div', {}, row('밤 몬스터', el), h('p', { class: 'note' }, w?.survival ? '이 월드에 바로 적용돼요. 새로 만드는 혼자 하기 월드도 이 설정을 따라요.' : '새로 만드는 생존 월드에 적용돼요. 들어가 있는 월드는 게임 안 설정에서 바꿔요.'));
+  };
   clear(ui);
   ui.append(h('div', { class: 'screen' }, h('div', { class: 'card settings-card', role: 'dialog', 'aria-label': '설정' },
     h('h2', { class: 'title' }, '설정'),
@@ -152,6 +170,7 @@ export function showSettings(ui: HTMLElement, back: () => void, game?: Game) {
     row('색 보정', select<ColorBlind>([['off', '끄기'], ['deut', '적록(녹색약)'], ['prot', '적록(적색약)'], ['trit', '청황']], s.colorBlind, (v) => { s.colorBlind = v; })),
     row('맞을 때 화면 흔들림', select<'1' | '0'>([['1', '켜기'], ['0', '끄기']], s.shake ? '1' : '0', (v) => { s.shake = v === '1'; })),
     row('화면 정보', select<InfoMode>([['coords', '위치만'], ['full', '위치와 fps'], ['off', '끄기']], s.info, (v) => { s.info = v; })),
+    monsterRow(),
     row('효과음 크기', range(0, 1, 0.1, s.volume, (v) => { s.volume = v; }, (v) => `${Math.round(v * 100)}%`)),
     h('h3', {}, '키 설정'), keyList,
     recoveryRow(),

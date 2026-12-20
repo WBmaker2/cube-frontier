@@ -43,7 +43,7 @@ export async function startWorld(net: NetClient, ctx: { worldId: string; token: 
   });
   net.on(S.Welcome, async (w) => {
     backend.setClock(w.now, w.epoch);
-    backend.creative = (w.mode & 1) === 1; backend.pvp = w.pvp; backend.isOwner = w.isOwner;
+    backend.creative = (w.mode & 1) === 1; backend.pvp = w.pvp; backend.isOwner = w.isOwner; backend.monsters = (w.mode & 4) === 0;
     if (game) { game.player.body.pos = [...w.spawn]; return; } // reconnect
     const s = loadSettings();
     const atlas = await atlasP;

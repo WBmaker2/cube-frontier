@@ -15,11 +15,12 @@ test('broken or out-of-range stored values fall back to defaults', () => {
   expect(s.inputMode).toBe('mouse');
   expect(s.colorBlind).toBe('off');
   expect(s.shake).toBe(true);
+  expect(s.monsters).toBe(true); // night monsters on unless turned off
   expect(s.keys).toEqual(DEFAULT_KEYS);
 });
 
 test('settings round-trip through localStorage', () => {
-  const s = { ...DEFAULT_SETTINGS, viewDist: 3, inputMode: 'drag' as const, colorBlind: 'deut' as const, shake: false };
+  const s = { ...DEFAULT_SETTINGS, viewDist: 3, inputMode: 'drag' as const, colorBlind: 'deut' as const, shake: false, monsters: false };
   saveSettings(s);
   expect(loadSettings()).toEqual(s);
 });

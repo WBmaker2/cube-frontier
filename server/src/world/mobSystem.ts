@@ -30,7 +30,7 @@ export function makeLightQuery(core: WorldCore, phase: () => 'day' | 'night'): B
 }
 
 export function installMobs(core: WorldCore): MobSystem {
-  const mobs = new MobSystem(core.seed, { peaceful: core.mode === 'creative' });
+  const mobs = new MobSystem(core.seed, { peaceful: () => core.mode === 'creative' || !core.monsters });
   const phase = () => timeOfDay(core.now, core.epoch).phase;
   const world = makeLightQuery(core, phase);
   let mobAcc = 0, spawnAcc = 0, last = core.now;
@@ -41,6 +41,7 @@ export function installMobs(core: WorldCore): MobSystem {
     onTick: () => {
       const dt = Math.min(1000, core.now - last); last = core.now;
       if (core.paused) return; // teacher pause: mobs stand still
+      if (mobs.peaceful()) mobs.clearHostile(); // night monsters were just turned off
       mobAcc += dt; spawnAcc += dt;
       if (spawnAcc >= SPAWN_MS) { spawnAcc = 0; mobs.spawnTick(positions(), world, phase()); }
       if (mobAcc < MOB_TICK_MS) return;

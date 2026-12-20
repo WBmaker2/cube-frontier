@@ -43,6 +43,8 @@ export class WorldCore {
   spawn: [number, number, number];
   readonly epoch: number;
   mode: GameMode; pvp: boolean;
+  /** Hostile night creatures in survival (the world owner can turn them off). */
+  monsters = true;
   lastRejection: BlockReject | null = null;
   /** Teacher pause: everyone but the owner is frozen, mobs stop, nobody takes damage. */
   paused = false;
@@ -85,6 +87,7 @@ export class WorldCore {
   constructor(private init: WorldInit) {
     this.seats = { online: new Set(), reserved: new Map(), ownerKey: init.ownerKey };
     this.mode = init.mode; this.pvp = init.pvp ?? false;
+    this.monsters = init.persist.meta('monsters') !== '0';
     const sp = init.persist.meta('spawn');
     this.spawn = sp ? JSON.parse(sp) : spawnPoint(init.seed, init.template);
     if (!sp) init.persist.setMeta('spawn', JSON.stringify(this.spawn));
@@ -131,7 +134,7 @@ export class WorldCore {
     };
     this.players.set(conn.id, p);
     this.resetMovement(p);
-    this.send(p, { t: S.Welcome, seed: this.init.seed, playerId: slot, spawn: p.pos, epoch: this.epoch, now: this.now, pvp: this.pvp, mode: (this.mode === 'creative' ? 1 : 0) | (this.init.template === 'flat' ? 2 : 0), isOwner });
+    this.send(p, { t: S.Welcome, seed: this.init.seed, playerId: slot, spawn: p.pos, epoch: this.epoch, now: this.now, pvp: this.pvp, mode: (this.mode === 'creative' ? 1 : 0) | (this.init.template === 'flat' ? 2 : 0) | (this.monsters ? 0 : 4), isOwner });
     for (const o of this.players.values()) {
       if (o === p) continue;
       if (!o.spectator) this.send(p, { t: S.PlayerInfo, id: o.slot, name: o.nickname, left: false });

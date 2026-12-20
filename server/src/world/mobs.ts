@@ -28,9 +28,13 @@ export class MobSystem {
   private nextId = 1;
   private rnd: () => number;
   onHit: (playerId: number, damage: number, kind: Mob) => void = () => {};
-  constructor(seed: number, private opts: { peaceful?: boolean } = {}) { this.rnd = mulberry32(seed ^ 0x5eed); }
+  constructor(seed: number, private opts: { peaceful?: boolean | (() => boolean) } = {}) { this.rnd = mulberry32(seed ^ 0x5eed); }
 
   count() { return this.mobs.size; }
+  /** No hostile creatures spawn (creative worlds, or survival worlds with night monsters turned off). */
+  peaceful() { const p = this.opts.peaceful; return typeof p === 'function' ? p() : !!p; }
+  /** Takes every hostile creature out of the world (when night monsters are turned off). */
+  clearHostile() { for (const [id, m] of this.mobs) if (MOBS[m.kind].hostile) this.mobs.delete(id); }
   all() { return [...this.mobs.values()]; }
   get(id: number) { return this.mobs.get(id); }
   /** Creatures of a kind within r blocks of pos (any kind when omitted). */
@@ -148,7 +152,7 @@ export class MobSystem {
       for (const m of this.mobs.values()) if (Math.hypot(m.pos[0] - x, m.pos[2] - z) < 48) local++;
       if (local >= LOCAL_CAP) continue;
       const kind = this.pickKind(x, y, z, w, time);
-      if (kind && this.opts.peaceful && MOBS[kind].hostile) continue;
+      if (kind && this.peaceful() && MOBS[kind].hostile) continue;
       if (kind) this.add(kind, [x + 0.5, kind === Mob.FireflySpirit ? y + 1.5 : y, z + 0.5]);
     }
   }

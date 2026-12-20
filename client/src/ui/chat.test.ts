@@ -18,6 +18,10 @@ test('slash commands map to owner commands in Korean or English', () => {
   expect(parseChatInput('/뭐지')).toEqual({ kind: 'help' });
 });
 
+test('/몬스터 켜기|끄기 is an owner command', () => {
+  expect(parseChatInput('/몬스터 끄기')).toEqual({ kind: 'owner', cmd: 'monsters', arg: 'off' });
+});
+
 test('classroom commands for the world owner', () => {
   expect(parseChatInput('/관전')).toEqual({ kind: 'owner', cmd: 'spectate', arg: '' });
   expect(parseChatInput('/멈춤')).toEqual({ kind: 'owner', cmd: 'pause', arg: '' });
