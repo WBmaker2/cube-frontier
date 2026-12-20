@@ -5,10 +5,11 @@ import { worlds } from './pages/worlds';
 import { reports } from './pages/reports';
 import { players } from './pages/players';
 import { settings } from './pages/settings';
+import { changelog } from './pages/changelog';
 import './admin.css';
 
 const PAGES: [string, string, (root: HTMLElement) => Promise<unknown>][] = [
-  ['dashboard', '대시보드', dashboard], ['worlds', '월드 관리', worlds], ['reports', '신고함', reports], ['players', '플레이어', players], ['settings', '설정', settings],
+  ['dashboard', '대시보드', dashboard], ['worlds', '월드 관리', worlds], ['reports', '신고함', reports], ['players', '플레이어', players], ['settings', '설정', settings], ['changelog', '업데이트 내역', changelog],
 ];
 const app = document.getElementById('app')!;
 setLoggedOutHandler(() => login());
