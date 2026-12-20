@@ -43,11 +43,11 @@ export async function startWorld(net: NetClient, ctx: { worldId: string; token: 
   });
   net.on(S.Welcome, async (w) => {
     backend.setClock(w.now, w.epoch);
-    backend.creative = w.mode === 1; backend.pvp = w.pvp; backend.isOwner = w.isOwner;
+    backend.creative = (w.mode & 1) === 1; backend.pvp = w.pvp; backend.isOwner = w.isOwner;
     if (game) { game.player.body.pos = [...w.spawn]; return; } // reconnect
     const s = loadSettings();
     const atlas = await atlasP;
-    game = new Game(canvas, backend, { seed: w.seed, spawn: w.spawn, viewDist: s.viewDist, renderScale: s.renderScale, inputMode: s.inputMode, sensitivity: s.sensitivity, atlas });
+    game = new Game(canvas, backend, { template: w.mode & 2 ? 'flat' : 'natural', seed: w.seed, spawn: w.spawn, viewDist: s.viewDist, renderScale: s.renderScale, inputMode: s.inputMode, sensitivity: s.sensitivity, atlas });
     backend.game = game;
     backend.applyMode(); // a pause or spectating may have arrived before the game existed
     setMobTextures(mobTexturesFromAtlas(atlas));

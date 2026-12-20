@@ -28,7 +28,7 @@ export function installClassroom(core: WorldCore, deps: ClassroomDeps) {
     return [...core.players.values()].map((p) => ({ name: p.nickname, x: Math.floor(p.pos[0]), y: Math.floor(p.pos[1]), z: Math.floor(p.pos[2]), spectator: p.spectator }));
   }
 
-  const COMMANDS = new Set(['spectate', 'pause', 'resume', 'notice', 'where']);
+  const COMMANDS = new Set(['spectate', 'pause', 'resume', 'notice', 'where', 'spawn']);
 
   core.addHooks({
     onMessage: (p, m) => {
@@ -49,6 +49,14 @@ export function installClassroom(core: WorldCore, deps: ClassroomDeps) {
         case 'notice':
           if (!notice(arg)) tell(p, '공지 내용이 비었거나 링크가 있어서 보내지 못했어요.');
           break;
+        case 'spawn': {
+          // where new players and respawns begin: the owner's feet, so a lesson starts in one place
+          const at: [number, number, number] = [Math.floor(p.pos[0]) + 0.5, Math.floor(p.pos[1]), Math.floor(p.pos[2]) + 0.5];
+          core.spawn = at;
+          core.persist.setMeta('spawn', JSON.stringify(at));
+          tell(p, `시작 지점을 여기로 바꿨어요 (${at.map(Math.floor).join(', ')}). 새로 들어오거나 다시 일어나는 사람은 여기서 시작해요.`);
+          break;
+        }
         case 'where': {
           const list = positions().filter((q) => q.name !== p.nickname);
           tell(p, list.length ? '접속자 위치: ' + list.map((q) => `${q.name} (${q.x}, ${q.y}, ${q.z})`).join(', ') : '지금 다른 접속자가 없어요.');

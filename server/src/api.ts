@@ -101,7 +101,7 @@ export async function apiRoute(req: Request, env: Env, url: URL, cors: Headers):
         out = await lobby.createWorld(tok, String(b.name ?? ''), b.mode === 'creative' ? 'creative' : 'survival');
         if (out.worldId) {
           const me: any = await lobby.me(tok);
-          const init = await world(out.worldId).fetch(new Request('https://world/init', { method: 'POST', body: JSON.stringify({ id: out.worldId, seed: out.seed, owner: me.id, name: String(b.name ?? '').trim().slice(0, 24), mode: b.mode === 'creative' ? 'creative' : 'survival' }) }));
+          const init = await world(out.worldId).fetch(new Request('https://world/init', { method: 'POST', body: JSON.stringify({ id: out.worldId, seed: out.seed, owner: me.id, name: String(b.name ?? '').trim().slice(0, 24), mode: b.mode === 'creative' ? 'creative' : 'survival', template: b.template === 'flat' ? 'flat' : 'natural' }) }));
           delete out.seed;
           // A lobby row without a started world could never be joined: undo it.
           if (!init.ok) { await lobby.discardWorld(out.worldId); out = { error: 'CREATE_FAILED' }; }

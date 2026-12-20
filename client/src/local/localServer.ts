@@ -22,8 +22,8 @@ export class LocalServer {
   private timer: ReturnType<typeof setInterval> | null = null;
   private nextId = 0;
 
-  constructor(readonly persist: LocalPersist, o: { worldId: string; seed: number; mode: GameMode }) {
-    this.core = new WorldCore({ worldId: o.worldId, seed: o.seed, ownerKey: LOCAL_KEY, persist, now: () => Date.now(), mode: o.mode, pvp: false });
+  constructor(readonly persist: LocalPersist, o: { worldId: string; seed: number; mode: GameMode; template?: 'natural' | 'flat' }) {
+    this.core = new WorldCore({ template: o.template, worldId: o.worldId, seed: o.seed, ownerKey: LOCAL_KEY, persist, now: () => Date.now(), mode: o.mode, pvp: false });
     installGameplay(this.core, { worldId: o.worldId, services: () => localServices });
   }
 

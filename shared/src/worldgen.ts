@@ -57,9 +57,24 @@ function treeAt(seed: number, x: number, z: number, b: Biome): { log: Block; hei
   return { log: b === Biome.FrostForest ? Block.RedMapleLog : Block.SilverBirchLog, height: 4 + Math.floor(hash3(seed, x, 31, z) * 3) };
 }
 
-export function generateSub(seed: number, cx: number, cy: number, cz: number): Uint8Array {
+/** World shapes: generated landscape, or flat ground for lessons. */
+export type Template = 'natural' | 'flat';
+/** Top (grass) layer of a flat world. */
+export const FLAT_Y = 40;
+
+function flatSub(cy: number, out: Uint8Array) {
+  for (let ly = 0; ly < SUB; ly++) {
+    const y = cy * SUB + ly;
+    const b = y === 0 ? Block.Deepstone : y < FLAT_Y - 3 ? Block.Greystone : y < FLAT_Y ? Block.Dirt : y === FLAT_Y ? Block.MossDirt : Block.Air;
+    if (b !== Block.Air) out.fill(b, ly << 8, (ly + 1) << 8);
+  }
+  return out;
+}
+
+export function generateSub(seed: number, cx: number, cy: number, cz: number, template: Template = 'natural'): Uint8Array {
   const out = new Uint8Array(SUB * SUB * SUB);
   if (!subInWorld(cx, cy, cz)) return out;
+  if (template === 'flat') return flatSub(cy, out);
   const n = noises(seed);
   const x0 = cx * SUB, y0 = cy * SUB, z0 = cz * SUB;
   const heights = new Int16Array(256), biomes = new Uint8Array(256);
@@ -128,7 +143,8 @@ export function generateSub(seed: number, cx: number, cy: number, cz: number): U
   return out;
 }
 
-export function spawnPoint(seed: number): [number, number, number] {
+export function spawnPoint(seed: number, template: Template = 'natural'): [number, number, number] {
+  if (template === 'flat') return [512.5, FLAT_Y + 1, 512.5];
   for (let r = 0; r < 200; r++) {
     for (let a = 0; a < Math.max(1, r * 4); a++) {
       const ang = (a / Math.max(1, r * 4)) * Math.PI * 2;

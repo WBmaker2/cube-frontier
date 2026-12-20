@@ -6,14 +6,14 @@ export type ChatInput =
   | { kind: 'owner'; cmd: OwnerCmd; arg: string }
   | { kind: 'report'; name: string; reason: string };
 
-export type OwnerCmd = 'pvp' | 'chat' | 'kick' | 'ban' | 'invite' | 'spectate' | 'pause' | 'resume' | 'where' | 'notice' | 'goal';
-const NO_ARG = new Set<string>(['invite', 'spectate', 'pause', 'resume', 'where']);
+export type OwnerCmd = 'pvp' | 'chat' | 'kick' | 'ban' | 'invite' | 'spectate' | 'pause' | 'resume' | 'where' | 'notice' | 'goal' | 'spawn';
+const NO_ARG = new Set<string>(['invite', 'spectate', 'pause', 'resume', 'where', 'spawn']);
 const ONOFF: Record<string, string> = { 켜기: 'on', on: 'on', 끄기: 'off', off: 'off' };
 const CMDS: Record<string, OwnerCmd | 'report'> = {
   pvp: 'pvp', 채팅: 'chat', chat: 'chat', 내보내기: 'kick', kick: 'kick', 차단: 'ban', ban: 'ban', 초대코드: 'invite', invite: 'invite', 신고: 'report', report: 'report',
-  관전: 'spectate', 멈춤: 'pause', 재개: 'resume', 위치: 'where', 공지: 'notice', 과제: 'goal',
+  관전: 'spectate', 멈춤: 'pause', 재개: 'resume', 위치: 'where', 공지: 'notice', 과제: 'goal', 시작점: 'spawn',
 };
-export const CHAT_HELP = '명령: /신고 이름 사유 · 월드 주인: /pvp 켜기|끄기, /채팅 켜기|끄기, /내보내기 이름, /차단 이름, /초대코드, /관전, /멈춤, /재개, /공지 내용, /위치, /과제 블록이름 개수, /과제 끝 · J: 탐험 기록';
+export const CHAT_HELP = '명령: /신고 이름 사유 · 월드 주인: /pvp 켜기|끄기, /채팅 켜기|끄기, /내보내기 이름, /차단 이름, /초대코드, /관전, /멈춤, /재개, /공지 내용, /위치, /시작점, /과제 블록이름 개수, /과제 캐기 블록이름 개수, /과제 모이기, /과제 끝 · J: 탐험 기록 · P: 스크린샷';
 
 export function parseChatInput(raw: string): ChatInput {
   const s = raw.trim();

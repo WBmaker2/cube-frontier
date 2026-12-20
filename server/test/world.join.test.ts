@@ -1,6 +1,7 @@
 import { admit, type SeatState } from '../src/world/session';
 import { makeWorld, join } from './helpers';
 import { S } from '../../shared/src/protocol';
+import { Block } from '../../shared/src/blocks';
 
 const seats = (): SeatState => ({ online: new Set(), reserved: new Map(), ownerKey: 'owner' });
 
@@ -70,4 +71,18 @@ test('others get PlayerInfo on join and leave', () => {
   expect(b.conn.all(S.PlayerInfo).some((m) => m.name === '바위')).toBe(true);
   core.leave(b.conn.id);
   expect(a.conn.all(S.PlayerInfo).some((m) => m.name === '토끼' && m.left)).toBe(true);
+});
+
+test('a flat (lesson) world: flat ground, spawn on top, and the client is told by the mode bits', async () => {
+  const { generateSub, spawnPoint, FLAT_Y } = await import('../../shared/src/worldgen');
+  const sub = generateSub(42, 32, FLAT_Y >> 4, 32, 'flat');
+  const at = (y: number) => sub[((y & 15) << 8) | (5 << 4) | 5];
+  expect(at(FLAT_Y)).toBe(Block.MossDirt);
+  expect(at(FLAT_Y - 1)).toBe(Block.Dirt);
+  expect(generateSub(42, 32, (FLAT_Y + 16) >> 4, 32, 'flat').every((b) => b === 0)).toBe(true);
+  expect(spawnPoint(42, 'flat')).toEqual([512.5, FLAT_Y + 1, 512.5]);
+  const { core } = makeWorld({ mode: 'creative', template: 'flat' });
+  const a = join(core, 'owner');
+  expect(a.conn.last(S.Welcome)!.mode).toBe(1 | 2);
+  expect(core.blockAt(100, FLAT_Y, 100)).toBe(Block.MossDirt);
 });

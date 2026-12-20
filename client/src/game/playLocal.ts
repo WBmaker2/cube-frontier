@@ -21,7 +21,7 @@ export async function playLocal(db: LocalDb | null, rec: LocalWorldRecord, back:
   };
   const persist = LocalPersist.fromBackup(rec.backup, save);
   if (!persist) { back(); return; }
-  const server = new LocalServer(persist, { worldId: rec.id, seed: Number(rec.backup.meta.seed), mode: rec.mode });
+  const server = new LocalServer(persist, { worldId: rec.id, seed: Number(rec.backup.meta.seed), mode: rec.mode, template: rec.template });
   const net = new NetClient({ url: 'local', socket: () => server.socket() });
   const offHide = saveOnHide(() => server.saveNow());
   const warn = () => {

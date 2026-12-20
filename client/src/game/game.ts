@@ -32,7 +32,7 @@ export function nextViewDist(fps: number, view: number, target: number, goodFor:
   return g >= 10 ? { view: view + 1, goodFor: 0 } : { view, goodFor: g };
 }
 
-export interface GameOptions { seed: number; spawn: [number, number, number]; viewDist: number; renderScale: number; inputMode: InputMode; sensitivity: number; atlas: { meta: AtlasMeta; image: TexImageSource | ImageData } }
+export interface GameOptions { template?: 'natural' | 'flat'; seed: number; spawn: [number, number, number]; viewDist: number; renderScale: number; inputMode: InputMode; sensitivity: number; atlas: { meta: AtlasMeta; image: TexImageSource | ImageData } }
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -64,7 +64,7 @@ export class Game {
     tex.needsUpdate = true;
     const px = atlasPixels(opts.atlas.image, opts.atlas.meta.size);
     const avg = px ? averageTiles(px, opts.atlas.meta.size, opts.atlas.meta.tile) : null;
-    this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist, avg);
+    this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist, avg, opts.template);
     this.viewTarget = opts.viewDist;
     this.scene.add(this.world.meshes.group, this.overlay);
     this.highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)), new THREE.LineBasicMaterial({ color: 0xece3c8, transparent: true, opacity: 0.7 }));

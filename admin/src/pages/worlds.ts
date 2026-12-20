@@ -56,7 +56,8 @@ async function where(w: { id: string; name: string }) {
   const r = await adminApi(`/admin/worlds/${w.id}/players`);
   if (r.error) { modal(`${w.name} 접속자 위치`, h('p', { class: 'err' }, errText(r.error))); return; }
   const list = (r.players ?? []) as { name: string; x: number; y: number; z: number; spectator: boolean }[];
-  modal(`${w.name} 접속자 위치`, list.length
+  const goal = r.goal as { text: string; have: number; need: number } | null | undefined;
+  modal(`${w.name} 접속자 위치`, h('p', {}, goal ? `학급 과제: ${goal.text} (${goal.have}/${goal.need})` : '학급 과제: 없음'), list.length
     ? h('table', {}, h('tr', {}, ...['이름', 'X', 'Y(높이)', 'Z', ''].map((t) => h('th', {}, t))),
       ...list.map((p) => h('tr', {}, h('td', {}, p.name), h('td', {}, String(p.x)), h('td', {}, String(p.y)), h('td', {}, String(p.z)), h('td', {}, p.spectator ? '관전 중' : ''))))
     : h('p', {}, '지금 접속한 사람이 없어요.'));

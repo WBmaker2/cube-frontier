@@ -4,6 +4,7 @@ import { WorldCore, type GameMode } from './WorldCore';
 import { SqlPersist, type WorldBackup } from './persistence';
 import type { Conn } from './session';
 import { installGameplay, type WorldServices } from './gameplay';
+import { goalText } from './goalSystem';
 import { S } from '../../../shared/src/protocol';
 import { purgeChatLog, CHAT_KEEP_MS } from './chatSystem';
 
@@ -44,7 +45,7 @@ export class WorldDO extends DurableObject<Env> {
     if (!seed) return null;
     this.core = new WorldCore({
       worldId: this.persist.meta('id') ?? '', seed: Number(seed), ownerKey: this.persist.meta('owner') ?? '',
-      persist: this.persist, now: () => Date.now(), mode: (this.persist.meta('mode') as GameMode) ?? 'survival', pvp: this.persist.meta('pvp') === '1',
+      persist: this.persist, template: this.persist.meta('template') === 'flat' ? 'flat' : 'natural', now: () => Date.now(), mode: (this.persist.meta('mode') as GameMode) ?? 'survival', pvp: this.persist.meta('pvp') === '1',
     });
     // each services() call is one stub; the settings refresh makes two calls on it (banned words + chat flag)
     this.systems = installGameplay(this.core, { worldId: this.persist.meta('id') ?? '', services: () => {
@@ -61,10 +62,10 @@ export class WorldDO extends DurableObject<Env> {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === '/init' && req.method === 'POST') {
-      const b = (await req.json()) as { id: string; seed: number; owner: string; name: string; mode: GameMode };
+      const b = (await req.json()) as { id: string; seed: number; owner: string; name: string; mode: GameMode; template?: string };
       if (this.persist.meta('seed')) return Response.json({ ok: true, existed: true });
       this.persist.setMeta('id', b.id); this.persist.setMeta('seed', String(b.seed)); this.persist.setMeta('owner', b.owner);
-      this.persist.setMeta('name', b.name); this.persist.setMeta('mode', b.mode); this.persist.setMeta('pvp', '0');
+      this.persist.setMeta('name', b.name); this.persist.setMeta('mode', b.mode); this.persist.setMeta('template', b.template === 'flat' ? 'flat' : 'natural'); this.persist.setMeta('pvp', '0');
       this.persist.setMeta('createdAt', String(Date.now())); this.persist.setMeta('lastActiveAt', String(Date.now()));
       return Response.json({ ok: true });
     }
@@ -86,7 +87,8 @@ export class WorldDO extends DurableObject<Env> {
     }
     if (url.pathname === '/players') {
       this.getCore();
-      return Response.json({ players: this.systems?.room.positions() ?? [] });
+      const g = this.systems?.goal.current();
+      return Response.json({ players: this.systems?.room.positions() ?? [], goal: g ? { text: goalText(g), have: g.have, need: g.need } : null });
     }
     if (url.pathname === '/restore' && req.method === 'POST') {
       const b = (await req.json()) as WorldBackup;

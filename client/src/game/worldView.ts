@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SUBS_X, SUBS_Y, SUBS_Z, subKey } from '@shared/coords';
+import type { Template } from '@shared/worldgen';
 import { ChunkStore } from '../world/chunkStore';
 import { ChunkManager } from '../world/chunkManager';
 import { WorkerPool } from '../world/workerPool';
@@ -24,7 +25,7 @@ export class WorldView {
   /** Applied to freshly generated terrain (server deltas, local saves). */
   transform: (cx: number, cy: number, cz: number, data: Uint8Array) => Uint8Array | Promise<Uint8Array> = (_a, _b, _c, d) => d;
 
-  constructor(private seed: number, texture: THREE.Texture, private meta: AtlasMeta, viewDist: number, tileAverages?: Uint8Array | null) {
+  constructor(private seed: number, texture: THREE.Texture, private meta: AtlasMeta, viewDist: number, tileAverages?: Uint8Array | null, private template: Template = 'natural') {
     this.meshes = new ChunkMeshes(texture, meta, tileAverages);
     const cores = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
     this.genPool = new WorkerPool(() => new Worker(new URL('../world/genWorker.ts', import.meta.url), { type: 'module' }), cores);
@@ -32,7 +33,7 @@ export class WorldView {
     this.manager = new ChunkManager(this.store, {
       viewDist,
       maxInFlight: cores * 2,
-      gen: async (cx, cy, cz) => this.transform(cx, cy, cz, (await this.genPool.run({ seed: this.seed, cx, cy, cz })).data),
+      gen: async (cx, cy, cz) => this.transform(cx, cy, cz, (await this.genPool.run({ seed: this.seed, cx, cy, cz, template: this.template })).data),
       onDrop: (cx, cy, cz) => { const k = subKey(cx, cy, cz); this.meshes.remove(k); this.dirty.delete(k); },
     });
     this.store.onChange((cx, cy, cz) => {
