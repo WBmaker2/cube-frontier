@@ -6,6 +6,7 @@ import { saveScreenshot } from '../game/game';
 import { TouchControls, type TouchButton } from '../player/touch';
 import type { Hud } from './hud';
 import { helpCard, helpSections } from './helpPanel';
+import { foodGuide, recipeGuide } from './recipeGuide';
 
 /**
  * Shared in-game UI for single and multiplayer: applies settings, adds touch controls on touch screens,
@@ -96,7 +97,13 @@ export function installIngameUi(ui: HTMLElement, game: Game, opts: { leave: () =
     if (help || pause) return;
     hideStart();
     game.input.enabled = false; document.exitPointerLock?.();
-    help = helpCard(helpSections({ keys: game.input.keys, touch: !!touch, drag: game.input.mode === 'drag', creative: !!opts.creative }), closeHelp);
+    const drag = game.input.mode === 'drag';
+    const eat = touch ? '짧게 톡 해서' : drag ? '길게 클릭해서' : '오른쪽 클릭해서';
+    help = helpCard([
+      { name: '기본', sections: helpSections({ keys: game.input.keys, touch: !!touch, drag, creative: !!opts.creative }) },
+      { name: '만들기', sections: recipeGuide() },
+      { name: '음식', sections: foodGuide(eat) },
+    ], closeHelp);
     ui.append(help);
   };
   const helpBtn = h('button', { class: 'helpbtn', 'aria-label': '도움말', title: `도움말 (${keyLabel(game.input.keys.help)})`, onclick: (e: MouseEvent) => { e.stopPropagation(); openHelp(); } }, '? 도움말');

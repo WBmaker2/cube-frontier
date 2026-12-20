@@ -15,6 +15,7 @@ import { ClassroomUi } from './classroomUi';
 import { recipeById } from '@shared/recipes';
 import { ITEMS } from '@shared/items';
 import { Minimap } from './minimap';
+import { statAlerts } from './statAlerts';
 import { HOLD_AFTER_CRAFT, holdPlan, josa } from './craftHold';
 
 /** In-game multiplayer UI: hotbar, stats, status, inventory + crafting (E). Chat is added in a later task. */
@@ -73,7 +74,13 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
   b.listeners.inv = refresh;
   let deathEl: HTMLElement | null = null;
   let lastHp = b.stats.hp;
+  let lastStats = { ...b.stats };
   b.listeners.stats = () => {
+    if (!b.creative && !b.spectator) {
+      const eat = document.body.classList.contains('is-touch') ? '들고 짧게 톡 해서' : game.input.mode === 'drag' ? '들고 길게 클릭해서' : '들고 오른쪽 클릭해서';
+      hud.alert(statAlerts(lastStats, b.stats, eat));
+    }
+    lastStats = { ...b.stats };
     if (b.stats.hp < lastHp) { sfx.play('hurt'); game.shake(); }
     lastHp = b.stats.hp;
     hud.setStats(b.stats.hp, b.stats.stamina, b.stats.air);

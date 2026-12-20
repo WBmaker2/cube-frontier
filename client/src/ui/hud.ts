@@ -106,7 +106,7 @@ export class Hud {
     this.airBar.hidden = this.airRow.hidden = air >= 10;
     const r = (v: number) => Math.max(0, Math.round(v));
     this.hpRow.title = `체력 ${r(hp)}/10: 0이 되면 쓰러져요. 기력이 넉넉하면 천천히 다시 차요.`;
-    this.stRow.title = `기력(배부름) ${r(stamina)}/10: 달리기·점프·캐기로 줄고 음식으로 채워요.`;
+    this.stRow.title = `기력(배부름) ${r(stamina)}/10: 달리기·캐기로 줄고 음식으로 채워요. 6보다 낮으면 체력이 저절로 안 차요.`;
     this.airRow.title = `숨 ${r(air)}/10: 물속에서 줄어요. 0이 되면 체력이 닳아요.`;
     this.air.style.width = `${(Math.max(0, air) / 10) * 100}%`;
   }
@@ -128,6 +128,17 @@ export class Hud {
     const t = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, text);
     this.root.append(t); this.toastEl = t;
     setTimeout(() => t.remove(), ms);
+  }
+  /** A small note at the bottom of the screen (low health, stamina or breath). */
+  private alertEl = h('div', { class: 'lowalert', role: 'status', 'aria-live': 'polite' });
+  private alertTimer: ReturnType<typeof setTimeout> | null = null;
+  alert(lines: string[], ms = 6000) {
+    if (!lines.length) return;
+    if (!this.alertEl.isConnected) this.root.append(this.alertEl);
+    clear(this.alertEl); lines.forEach((l) => this.alertEl.append(h('div', {}, l)));
+    this.alertEl.classList.add('on');
+    if (this.alertTimer) clearTimeout(this.alertTimer);
+    this.alertTimer = setTimeout(() => this.alertEl.classList.remove('on'), ms);
   }
   destroy() { this.root.remove(); }
 }
