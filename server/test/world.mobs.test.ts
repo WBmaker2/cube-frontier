@@ -44,3 +44,24 @@ test('hostile mob hits reach the player through the world', () => {
   tick(w, 400);
   expect(p.stats.hp).toBeLessThan(10);
 });
+
+test('the world owner can turn night monsters off: hostile ones leave, none come back, and it is remembered', async () => {
+  const { installChat } = await import('../src/world/chatSystem');
+  const w = setup();
+  installChat(w.core, { worldId: 'w1', bannedWords: () => [], globalChatEnabled: () => true, resetInvite: async () => '', banFromWorld: async () => {} });
+  const owner = join(w.core, 'owner'), guest = join(w.core, 'guest');
+  expect(owner.conn.last(S.Welcome)!.mode & 4).toBe(0); // on by default
+  w.mobs.add(Mob.ShadowMossling, [503.5, 100, 500.5]);
+  w.mobs.add(Mob.FluffSheep, [505.5, 100, 500.5]);
+  guest.send({ t: C.Owner, cmd: 'monsters', arg: 'off' });
+  expect(w.core.monsters).toBe(true); // only the owner may
+  owner.send({ t: C.Owner, cmd: 'monsters', arg: 'off' });
+  expect(w.core.monsters).toBe(false);
+  tick(w, 200);
+  expect(w.mobs.all().map((m) => m.kind)).toEqual([Mob.FluffSheep]);
+  expect(w.mobs.peaceful()).toBe(true);
+  expect(w.persist.meta('monsters')).toBe('0');
+  expect(join(w.core, 'late').conn.last(S.Welcome)!.mode & 4).toBe(4);
+  owner.send({ t: C.Owner, cmd: 'monsters', arg: '켜기' });
+  expect(w.mobs.peaceful()).toBe(false);
+});

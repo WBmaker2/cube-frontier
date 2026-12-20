@@ -24,8 +24,10 @@ test('create, list (newest first) and delete worlds', async () => {
   expect(list[1].name).toBe('첫째');
   expect(list[0].name).toBe('새 월드');
   expect(list[0].backup.meta.template).toBe('flat');
+  expect(list[0].backup.meta.monsters).toBe('1');
   await deleteWorld(d, a.id);
   expect((await listWorlds(d)).map((w) => w.id)).toEqual([b.id]);
+  expect((await createWorld(d, { name: 'x', mode: 'survival', monsters: false })).backup.meta.monsters).toBe('0');
 });
 
 test('the old single world moves into the list once, keeping only changed blocks and the position', async () => {

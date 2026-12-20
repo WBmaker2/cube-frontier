@@ -21,6 +21,8 @@ export class MultiBackend implements GameBackend {
   inventory: (Stack | null)[] = [];
   stats = { hp: 10, stamina: 10, air: 10 };
   creative = false; pvp = false; isOwner = false;
+  /** Night monsters in this survival world (Welcome bit 4 is set when they are off). */
+  monsters = true;
   spectator = false; paused = false;
   journal: string[] = [];
   goal = { text: '', have: 0, need: 0 };
@@ -120,6 +122,8 @@ export class MultiBackend implements GameBackend {
   writeSign(x: number, y: number, z: number, text: string) { this.net.send({ t: C.SignText, x, y, z, text }); }
   chat(text: string) { this.net.send({ t: C.Chat, text }); }
   owner(cmd: string, arg: string) { this.net.send({ t: C.Owner, cmd, arg }); }
+  monsterSetting() { return { on: this.monsters, canChange: this.isOwner && !this.creative, survival: !this.creative }; }
+  setMonsters(on: boolean) { if (!this.isOwner || this.creative) return; this.monsters = on; this.owner('monsters', on ? 'on' : 'off'); }
   craft(recipe: string) { this.net.send({ t: C.Craft, recipe }); }
   moveSlot(from: number, to: number) { this.net.send({ t: C.InvMove, from, to }); }
   onHotbar(i: number) { this.selected = Math.max(0, Math.min(7, i)); this.listeners.inv?.(); }

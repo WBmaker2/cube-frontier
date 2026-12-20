@@ -9,17 +9,17 @@ export const MAX_NAME = 24;
 const newId = () => 'L' + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
 const cleanName = (s: string, fallback: string) => s.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME) || fallback;
 
-function emptyBackup(id: string, name: string, seed: number, mode: LocalWorldRecord['mode'], template: LocalWorldRecord['template']): WorldBackup {
+function emptyBackup(id: string, name: string, seed: number, mode: LocalWorldRecord['mode'], template: LocalWorldRecord['template'], monsters = true): WorldBackup {
   const now = String(Date.now());
-  return { meta: { id, name, seed: String(seed), owner: LOCAL_KEY, mode, pvp: '0', createdAt: now, lastActiveAt: now, template }, deltas: [], players: [] };
+  return { meta: { id, name, seed: String(seed), owner: LOCAL_KEY, mode, pvp: '0', createdAt: now, lastActiveAt: now, template, monsters: monsters ? '1' : '0' }, deltas: [], players: [] };
 }
 
-export async function createWorld(db: LocalDb, o: { name: string; mode: LocalWorldRecord['mode']; template?: LocalWorldRecord['template']; seed?: number }): Promise<LocalWorldRecord> {
+export async function createWorld(db: LocalDb, o: { name: string; mode: LocalWorldRecord['mode']; template?: LocalWorldRecord['template']; seed?: number; monsters?: boolean }): Promise<LocalWorldRecord> {
   const id = newId();
   const seed = o.seed ?? ((Math.random() * 2 ** 31) | 0);
   const template = o.template ?? 'natural';
   const name = cleanName(o.name, '새 월드');
-  const rec: LocalWorldRecord = { id, name, mode: o.mode, template, createdAt: Date.now(), lastPlayed: 0, backup: emptyBackup(id, name, seed, o.mode, template) };
+  const rec: LocalWorldRecord = { id, name, mode: o.mode, template, createdAt: Date.now(), lastPlayed: 0, backup: emptyBackup(id, name, seed, o.mode, template, o.monsters ?? true) };
   await db.saveWorld(rec);
   return rec;
 }

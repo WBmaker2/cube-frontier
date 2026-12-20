@@ -3,6 +3,7 @@ import { navEnter } from './nav';
 import type { LocalDb, LocalWorldRecord } from '../save/localDb';
 import { listWorlds, createWorld, deleteWorld, exportWorld, importWorld, MAX_NAME } from '../local/localWorlds';
 import { playLocal } from '../game/playLocal';
+import { loadSettings } from './settings';
 import { DIAG_HELP } from './diagnostics';
 
 const MODE_NAME = { survival: '생존', creative: '창작' } as const;
@@ -79,7 +80,7 @@ function showNew(ui: HTMLElement, db: LocalDb | null, back: () => void, play: (r
     e.preventDefault();
     if (go.disabled) return;
     go.disabled = true;
-    const o = { name: name.value, mode: mode.value as LocalWorldRecord['mode'], template: template.value as LocalWorldRecord['template'] };
+    const o = { name: name.value, mode: mode.value as LocalWorldRecord['mode'], template: template.value as LocalWorldRecord['template'], monsters: loadSettings().monsters };
     if (db) { play(await createWorld(db, o)); return; }
     // unsaved world: same record shape, never written
     const mem = { saveWorld: async () => {} } as unknown as LocalDb;

@@ -23,6 +23,9 @@ export interface GameBackend {
   onHotbarScroll?(dir: 1 | -1): void;
   timeOfDay(): { phase: 'day' | 'night'; t: number };
   dispose?(): void;
+  /** This world's night-monster setting, and whether this player may change it (the world owner, in survival). */
+  monsterSetting?(): { on: boolean; canChange: boolean; survival: boolean };
+  setMonsters?(on: boolean): void;
 }
 
 /** Pure rule for automatic view distance (min 2). `goodFor` = seconds in a row at 50+ fps. */

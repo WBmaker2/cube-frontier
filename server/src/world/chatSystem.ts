@@ -41,6 +41,7 @@ export function installChat(core: WorldCore, deps: ChatDeps) {
     const on = arg === 'on' || arg === '켜기';
     switch (cmd) {
       case 'pvp': core.pvp = on; core.persist.setMeta('pvp', on ? '1' : '0'); return announce(on ? '월드 주인이 PvP를 켰어요.' : '월드 주인이 PvP를 껐어요.');
+      case 'monsters': core.monsters = on; core.persist.setMeta('monsters', on ? '1' : '0'); return announce(on ? '월드 주인이 밤 몬스터를 켰어요.' : '월드 주인이 밤 몬스터를 껐어요. 이제 나타나지 않아요.');
       case 'chat': core.persist.setMeta('chatOff', on ? '0' : '1'); return announce(on ? '채팅이 켜졌어요.' : '월드 주인이 채팅을 껐어요.');
       case 'kick': case 'ban': {
         const t = byName(arg);
