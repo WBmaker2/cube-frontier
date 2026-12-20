@@ -164,3 +164,7 @@ body.is-touch .item-name{bottom:calc(var(--slot) + 40px + var(--sb))}
 .help-card .btn{margin-top:18px;width:100%}
 .minimap{position:fixed;right:calc(10px + var(--sr));top:calc(8px + var(--st));border-radius:10px;border:2px solid rgba(220,191,134,.55);box-shadow:0 4px 14px rgba(0,0,0,.35);image-rendering:pixelated;cursor:pointer}
 .minimap[hidden]{display:none}
+.lowalert{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);max-width:min(520px,80vw);background:rgba(40,16,14,.82);border:1px solid rgba(226,140,120,.5);padding:5px 12px;border-radius:9px;font-size:12.5px;line-height:1.45;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
+.lowalert.on{opacity:1}
+body.is-touch .lowalert{bottom:calc(var(--slot) + 70px + var(--sb));font-size:11.5px}
+.iteminfo{margin:10px 0 0;min-height:20px;font-size:14px;font-weight:700;color:var(--amber);max-width:384px}.iteminfo.empty{font-weight:400;color:inherit;opacity:.6;font-size:13px}
