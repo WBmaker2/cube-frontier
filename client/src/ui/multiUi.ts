@@ -13,13 +13,14 @@ import { journalTitle } from '@shared/journal';
 import { ClassroomUi } from './classroomUi';
 
 /** In-game multiplayer UI: hotbar, stats, status, inventory + crafting (E). Chat is added in a later task. */
-export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud: Hud, _leave: () => void, ctx: { worldId: string; token: string } = { worldId: '', token: '' }) {
+export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud: Hud, _leave: () => void, ctx: { worldId: string; token: string; local?: boolean } = { worldId: '', token: '' }) {
   const chat = new ChatBox(ui, (raw) => {
     const c = parseChatInput(raw);
     if (c.kind === 'chat') b.chat(c.text);
     else if (c.kind === 'owner') b.owner(c.cmd, c.arg);
     else if (c.kind === 'help') chat.add('', CHAT_HELP, true);
     else if (c.kind === 'report') {
+      if (ctx.local) { chat.add('', '혼자 하는 월드에는 신고할 사람이 없어요.', true); return; }
       const id = b.remotes.idByName(c.name);
       if (id == null) { chat.add('', `'${c.name}' 님을 찾을 수 없어요.`, true); return; }
       void api('/api/reports', { token: ctx.token, body: { worldId: ctx.worldId, targetPlayerId: id, reason: c.reason } })
@@ -75,5 +76,5 @@ export function installMultiUi(ui: HTMLElement, game: Game, b: MultiBackend, hud
   hud.setBarsWanted(!b.creative);
   installIngameUi(ui, game, { leave: _leave, hud, touchButtons: ['inventory', 'chat', 'journal'], canFly: () => b.creative && !b.spectator, creative: b.creative });
   refresh();
-  game.onFrame = () => hud.setInfo(infoLines(game.infoMode, { fps: game.fps, viewDist: game.world.manager.viewDist, pos: game.player.body.pos, online: b.remotes.names().length + 1 }));
+  game.onFrame = () => hud.setInfo(infoLines(game.infoMode, { fps: game.fps, viewDist: game.world.manager.viewDist, pos: game.player.body.pos, online: ctx.local ? undefined : b.remotes.names().length + 1 }));
 }

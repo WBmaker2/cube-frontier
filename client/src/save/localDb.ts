@@ -4,7 +4,20 @@ export interface LocalDb {
   saveMeta(world: string, meta: Record<string, unknown>): Promise<void>;
   loadMeta(world: string): Promise<Record<string, unknown> | null>;
   listWorlds(): Promise<{ id: string; meta: Record<string, unknown> }[]>;
+  /** Keys of the old full-sub saves of one world ("cx,cy,cz"), for moving it to the new format. */
+  listSubKeys(world: string): Promise<string[]>;
+  /** Single-player worlds in the current format (one record each: details + a world backup). */
+  saveWorld(rec: LocalWorldRecord): Promise<void>;
+  loadWorld(id: string): Promise<LocalWorldRecord | null>;
+  listLocalWorlds(): Promise<LocalWorldRecord[]>;
+  deleteWorld(id: string): Promise<void>;
 }
+
+import type { WorldBackup } from '../../../server/src/world/backup';
+export type LocalWorldRecord = {
+  id: string; name: string; mode: 'survival' | 'creative'; template: 'natural' | 'flat';
+  createdAt: number; lastPlayed: number; backup: WorldBackup;
+};
 
 const req2p = <T>(r: IDBRequest<T>) => new Promise<T>((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
@@ -15,8 +28,11 @@ export async function openLocalDb(...args: [IDBFactory?]): Promise<LocalDb | nul
   let db: IDBDatabase;
   try {
     db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const r = factory.open('cube-frontier', 1);
-      r.onupgradeneeded = () => { r.result.createObjectStore('subs'); r.result.createObjectStore('meta'); };
+      const r = factory.open('cube-frontier', 2);
+      r.onupgradeneeded = () => {
+        const names = r.result.objectStoreNames;
+        for (const n of ['subs', 'meta', 'worlds']) if (!names.contains(n)) r.result.createObjectStore(n);
+      };
       r.onsuccess = () => resolve(r.result);
       r.onerror = () => reject(r.error);
       r.onblocked = () => reject(new Error('blocked'));
@@ -34,5 +50,13 @@ export async function openLocalDb(...args: [IDBFactory?]): Promise<LocalDb | nul
       const [keys, vals] = await Promise.all([req2p(s.getAllKeys()), req2p(s.getAll())]);
       return keys.map((id, i) => ({ id: String(id), meta: vals[i] as Record<string, unknown> }));
     },
+    async listSubKeys(w) {
+      const keys = await req2p(store('subs', 'readonly').getAllKeys(IDBKeyRange.bound(`${w}:`, `${w}:\uffff`)));
+      return keys.map((key) => String(key).slice(w.length + 1));
+    },
+    async saveWorld(rec) { await req2p(store('worlds', 'readwrite').put(rec, rec.id)); },
+    async loadWorld(id) { return ((await req2p(store('worlds', 'readonly').get(id))) as LocalWorldRecord) ?? null; },
+    async listLocalWorlds() { return (await req2p(store('worlds', 'readonly').getAll())) as LocalWorldRecord[]; },
+    async deleteWorld(id) { await req2p(store('worlds', 'readwrite').delete(id)); },
   };
 }

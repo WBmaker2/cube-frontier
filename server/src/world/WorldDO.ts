@@ -3,7 +3,7 @@ import type { Env } from '../env';
 import { WorldCore, type GameMode } from './WorldCore';
 import { SqlPersist, type WorldBackup } from './persistence';
 import type { Conn } from './session';
-import { installGameplay } from './gameplay';
+import { installGameplay, type WorldServices } from './gameplay';
 import { S } from '../../../shared/src/protocol';
 import { purgeChatLog, CHAT_KEEP_MS } from './chatSystem';
 
@@ -46,7 +46,15 @@ export class WorldDO extends DurableObject<Env> {
       worldId: this.persist.meta('id') ?? '', seed: Number(seed), ownerKey: this.persist.meta('owner') ?? '',
       persist: this.persist, now: () => Date.now(), mode: (this.persist.meta('mode') as GameMode) ?? 'survival', pvp: this.persist.meta('pvp') === '1',
     });
-    this.systems = installGameplay(this.core, { env: this.env, persist: this.persist, worldId: this.persist.meta('id') ?? '', countCall: () => { this.lobbyCalls++; } });
+    // each services() call is one stub; the settings refresh makes two calls on it (banned words + chat flag)
+    this.systems = installGameplay(this.core, { worldId: this.persist.meta('id') ?? '', services: () => {
+      this.lobbyCalls++;
+      const stub = this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')) as unknown as WorldServices;
+      return {
+        bannedWords: () => { this.lobbyCalls++; return stub.bannedWords(); }, chatEnabled: () => stub.chatEnabled(),
+        resetInvite: (w) => stub.resetInvite(w), banFromWorld: (w, k) => stub.banFromWorld(w, k),
+      };
+    } });
     return this.core;
   }
 

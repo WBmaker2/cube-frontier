@@ -12,12 +12,23 @@ import { errorText, type Account } from '../net/api';
 import * as THREE from 'three';
 
 export async function startMulti(worldId: string, acc: Account, back: () => void) {
+  const net = new NetClient({ url: `${serverWsUrl(ENV)}/ws/${worldId}?${wsQuery(acc.token)}` });
+  return startWorld(net, { worldId, token: acc.token }, back);
+}
+
+/**
+ * Runs a world over a NetClient: the real server (friends) or the in-browser one (single player, `local`).
+ * `onEnd` runs once when the game ends for any reason (leave, error), e.g. to save a local world.
+ */
+export async function startWorld(net: NetClient, ctx: { worldId: string; token: string; local?: boolean }, back: () => void, onEnd: () => void = () => {}) {
   const ui = document.getElementById('ui')!;
   const canvas = document.getElementById('game') as HTMLCanvasElement;
+  let ended = false;
+  const end = () => { if (ended) return; ended = true; onEnd(); };
+  back = ((b) => () => { end(); b(); })(back);
   clear(ui);
   const msg = h('p', {}, '월드에 들어가는 중…');
   ui.append(h('div', { class: 'screen' }, h('div', { class: 'card' }, msg, h('button', { class: 'btn alt', onclick: () => { net.close(); back(); } }, '취소'))));
-  const net = new NetClient({ url: `${serverWsUrl(ENV)}/ws/${worldId}?${wsQuery(acc.token)}` });
   const backend = new MultiBackend(net);
   let game: Game | null = null;
   let hud: Hud | null = null;
@@ -41,12 +52,15 @@ export async function startMulti(worldId: string, acc: Account, back: () => void
     backend.applyMode(); // a pause or spectating may have arrived before the game existed
     setMobTextures(mobTexturesFromAtlas(atlas));
     game.world.transform = (cx, cy, cz, d) => backend.transform(cx, cy, cz, d);
-    game.scene.add(new THREE.AmbientLight(0xffffff, 0.7), Object.assign(new THREE.DirectionalLight(0xffffff, 0.6), { position: new THREE.Vector3(0.4, 1, 0.3) }));
+    // Object3D.position is read-only in three.js: set it instead of assigning a new vector (that threw and the world never opened)
+    const sun = new THREE.DirectionalLight(0xffffff, 0.6);
+    sun.position.set(0.4, 1, 0.3);
+    game.scene.add(new THREE.AmbientLight(0xffffff, 0.7), sun);
     backend.attach(game.scene);
     clear(ui);
     hud = new Hud(ui, atlas);
     const { installMultiUi } = await import('../ui/multiUi');
-    installMultiUi(ui, game, backend, hud, () => { game?.stop(); back(); }, { worldId, token: acc.token });
+    installMultiUi(ui, game, backend, hud, () => { game?.stop(); back(); }, ctx);
     (window as any).__game = game; (window as any).__backend = backend;
     game.start();
   });
