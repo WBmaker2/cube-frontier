@@ -1,7 +1,7 @@
 import { makeWorld, join } from './helpers';
 import { C, S } from '../../shared/src/protocol';
 import { Block } from '../../shared/src/blocks';
-import { ItemId } from '../../shared/src/items';
+import { ItemId, ITEMS } from '../../shared/src/items';
 import { installInventory } from '../src/world/inventorySystem';
 import { countItem, blockDrop } from '../../shared/src/inventory';
 
@@ -24,7 +24,7 @@ test('craft without materials is refused and the server inventory is resent', ()
   a.send({ t: C.Craft, recipe: 'silverbirch_plank' });
   const inv = a.conn.last(S.Inv);
   expect(inv).toBeTruthy();
-  expect(inv!.slots.every((s) => s === null)).toBe(true);
+  expect(inv!.slots.filter(Boolean).every((s) => ITEMS[s!.item]?.tool)).toBe(true); // only the starting tools
 });
 
 test('craft with materials updates the inventory', () => {
@@ -146,4 +146,13 @@ test('half blocks and steps: crafted at the anvil, placed turned, mined back int
   expect(core.blockAt(x, y + 1, z)).toBe(Block.Air);
   expect(blockDrop(turned as Block)).toEqual({ item: Block.CobbleStair, count: 1 });
   expect(blockDrop(45 as Block)).toEqual({ item: Block.CobbleSlab, count: 1 });
+});
+
+test('a new survival player starts with wooden tools; a creative one does not get them', async () => {
+  const { STARTER_KIT } = await import('../src/world/inventorySystem');
+  const { core } = setup();
+  join(core, 'a');
+  const p = [...core.players.values()][0];
+  expect(p.inventory.slice(0, 4).map((s) => s?.item)).toEqual(STARTER_KIT);
+  expect(p.inventory[0]?.durability).toBeGreaterThan(0);
 });

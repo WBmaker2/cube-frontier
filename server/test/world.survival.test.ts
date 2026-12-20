@@ -51,6 +51,7 @@ test('death leaves a soul chest with half the inventory (rounded up) and respawn
   const w = setup();
   const a = join(w.core, 'a'), b = join(w.core, 'b');
   const p = player(w.core, 0);
+  p.inventory.fill(null); // without the starting tools
   p.inventory[0] = { item: Block.Dirt, count: 10 };
   p.inventory[1] = { item: Block.Sand, count: 5 };
   p.inventory[2] = { item: Block.Glass, count: 1 };
@@ -110,6 +111,7 @@ test('breaking a soul chest hands its contents to the breaker instead of losing 
   const w = setup();
   const a = join(w.core, 'a'), b = join(w.core, 'b');
   const p = player(w.core, 0), q = player(w.core, 1);
+  p.inventory.fill(null); // without the starting tools
   p.inventory[0] = { item: Block.Dirt, count: 10 };
   w.core.teleport(a.conn.id, [600.5, 90, 600.5]);
   w.core.damage(p, 20, 'test');
