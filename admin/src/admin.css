@@ -20,3 +20,10 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 8px;b
 .lines{font-family:ui-monospace,monospace;font-size:12px;max-height:300px;overflow:auto;background:rgba(0,0,0,.25);padding:6px;border-radius:6px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
 .settings{max-width:520px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}.row span{min-width:200px}
+
+.cl-day{max-width:860px}.cl-day h3{color:var(--amber);margin:22px 0 8px;font-size:17px}
+.cl-entry{background:var(--panel);border-radius:12px;padding:10px 14px;margin:8px 0}
+.cl-title{font-weight:700;margin-bottom:4px}.cl-title a{color:#8fd3ff;text-decoration:none;font-weight:400}
+.cl-entry ul{margin:4px 0 0;padding-left:0;list-style:none}.cl-entry li{margin:4px 0;font-size:14px;line-height:1.5}
+.cl-kind{display:inline-block;min-width:34px;text-align:center;font-size:12px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:8px}
+.k-추가{background:#1f5a4f;color:#bff3e3}.k-개선{background:#24466a;color:#cfe6ff}.k-고침{background:#5a3a1f;color:#ffdcb8}.k-운영{background:#3d3350;color:#e3d6ff}
