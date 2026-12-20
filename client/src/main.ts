@@ -59,4 +59,8 @@ function single() {
 
 // iOS Safari ignores user-scalable=no: stop pinch-zoom so two thumbs on the controls never zoom the page
 document.addEventListener('gesturestart', (e) => e.preventDefault());
+// app install + offline single player (sw.js is written at build time; never in the dev server)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { void navigator.serviceWorker.register(`${BASE}sw.js`).catch(() => { /* school policy may block it: the game still works online */ }); });
+}
 showMenu();

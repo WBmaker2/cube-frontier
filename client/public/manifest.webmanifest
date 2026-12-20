@@ -1,0 +1,17 @@
+{
+  "name": "큐브 프런티어",
+  "short_name": "큐브 프런티어",
+  "description": "블록으로 짓고, 캐고, 함께 살아남는 세계",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#162022",
+  "theme_color": "#162022",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
