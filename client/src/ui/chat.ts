@@ -34,7 +34,7 @@ const VISIBLE = 8;
 export class ChatBox {
   readonly el = h('div', { class: 'chat' });
   private list = h('div', { class: 'chatlist' });
-  private input = h('input', { class: 'chatin field', maxLength: 200, placeholder: '메시지 (Enter로 보내기, /도움)', style: { display: 'none' } }) as HTMLInputElement;
+  private input = h('input', { class: 'chatin field', maxLength: 200, placeholder: '메시지 (Enter로 보내기, /도움)', enterKeyHint: 'send', autocomplete: 'off', style: { display: 'none' } }) as HTMLInputElement;
   constructor(parent: HTMLElement, private onSubmit: (text: string) => void, private onOpenChange: (open: boolean) => void = () => {}) {
     this.el.append(this.list, this.input);
     parent.append(this.el);
@@ -43,6 +43,8 @@ export class ChatBox {
       if (e.key === 'Enter') { const v = this.input.value; this.input.value = ''; this.close(); if (v.trim()) this.onSubmit(v); }
       else if (e.key === 'Escape') this.close();
     });
+    // tapping away (or the phone keyboard's hide key) closes the box so the game gets its input back
+    this.input.addEventListener('blur', () => { if (this.open) this.close(); });
   }
   get open() { return this.input.style.display !== 'none'; }
   openInput() { this.input.style.display = ''; this.input.focus(); this.onOpenChange(true); }

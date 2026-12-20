@@ -15,6 +15,8 @@ export class Hud {
   private info = h('div', { class: 'info' });
   private toastEl: HTMLElement | null = null;
   private iconCache = new Map<number, HTMLCanvasElement>();
+  /** A hotbar slot was tapped (touch layout only; the mouse layout ignores pointer events). */
+  onSelect: (i: number) => void = () => {};
 
   constructor(parent: HTMLElement, private atlas: { meta: AtlasMeta; image: TexImageSource | ImageData }) {
     this.bars.append(h('div', { class: 'bar hp' }, this.hp), h('div', { class: 'bar st' }, this.st), this.airBar);
@@ -34,6 +36,7 @@ export class Hud {
         el.append(icon ?? document.createTextNode((ITEMS[s.item]?.name ?? '?').slice(0, 4)));
         if (s.count > 1) el.append(h('span', { class: 'cnt' }, String(s.count)));
       }
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onSelect(i); });
       this.hot.append(el);
     });
   }

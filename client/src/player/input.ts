@@ -7,6 +7,8 @@ export const DEFAULT_KEYS: Record<Action, string> = {
   inventory: 'KeyE', chat: 'Enter', fly: 'KeyF', menu: 'Escape', journal: 'KeyJ',
 };
 
+const NO_EXT = Object.freeze({ forward: 0, strafe: 0, jump: false, sprint: false, down: false });
+
 export interface InputEvents {
   onBreakStart(): void; onBreakEnd(): void; onPlace(): void;
   onAction(a: Action): void; onHotbar(i: number): void; onHotbarScroll(dir: 1 | -1): void;
@@ -92,14 +94,14 @@ export class Input {
 
   held(a: Action) { return this.enabled && this.down.has(this.keys[a]); }
   move(fly: boolean): MoveInput {
-    const ext = this.external;
+    const ext = this.enabled ? this.external : NO_EXT;
     return {
       forward: (this.held('forward') ? 1 : 0) - (this.held('back') ? 1 : 0) + ext.forward,
       strafe: (this.held('right') ? 1 : 0) - (this.held('left') ? 1 : 0) + ext.strafe,
-      jump: this.held('jump') || ext.jump, sprint: this.held('sprint'), yaw: this.yaw, fly,
-      up: (this.held('jump') || ext.jump ? 1 : 0) - (this.held('down') ? 1 : 0),
+      jump: this.held('jump') || ext.jump, sprint: this.held('sprint') || ext.sprint, yaw: this.yaw, fly,
+      up: (this.held('jump') || ext.jump ? 1 : 0) - (this.held('down') || ext.down ? 1 : 0),
     };
   }
-  /** Virtual joystick contribution (Task 20). */
-  external = { forward: 0, strafe: 0, jump: false };
+  /** On-screen touch controls' contribution (stick, jump, sprint, fly down). */
+  external = { forward: 0, strafe: 0, jump: false, sprint: false, down: false };
 }
