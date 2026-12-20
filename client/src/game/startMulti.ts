@@ -39,7 +39,10 @@ export async function startMulti(worldId: string, acc: Account, back: () => void
     backend.applyMode(); // a pause or spectating may have arrived before the game existed
     setMobTextures(mobTexturesFromAtlas(atlas));
     game.world.transform = (cx, cy, cz, d) => backend.transform(cx, cy, cz, d);
-    game.scene.add(new THREE.AmbientLight(0xffffff, 0.7), Object.assign(new THREE.DirectionalLight(0xffffff, 0.6), { position: new THREE.Vector3(0.4, 1, 0.3) }));
+    // Object3D.position is read-only, so Object.assign({ position }) throws and the world never opens
+    const sun = new THREE.DirectionalLight(0xffffff, 0.6);
+    sun.position.set(0.4, 1, 0.3);
+    game.scene.add(new THREE.AmbientLight(0xffffff, 0.7), sun);
     backend.attach(game.scene);
     clear(ui);
     hud = new Hud(ui, atlas);
