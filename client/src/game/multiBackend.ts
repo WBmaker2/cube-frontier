@@ -1,14 +1,17 @@
 import * as THREE from 'three';
-import { Block } from '@shared/blocks';
-import { C, S, type Stack } from '@shared/protocol';
+import { Block, placeItem } from '@shared/blocks';
+import { C, S, type Stack, type MobPose } from '@shared/protocol';
 import { decodeDelta, applyDelta, type SubDelta } from '@shared/delta';
 import { toSub, subKey } from '@shared/coords';
 import type { Game, GameBackend } from './game';
 import type { Action } from '../player/input';
 import { NetClient } from '../net/netClient';
 import { RemotePlayers, RemoteMobs } from '../render/entities';
+import { SignLabels } from '../render/signLabels';
 import { timeOfDay, MOVE_SPRINT } from '@shared/survival';
 import { ITEMS } from '@shared/items';
+import { Mob } from '@shared/mobs';
+import { sfx, distanceGain } from '../audio';
 
 
 /** Multiplayer backend: predicted local edits, authoritative server state. */
@@ -23,10 +26,11 @@ export class MultiBackend implements GameBackend {
   goal = { text: '', have: 0, need: 0 };
   readonly remotes = new RemotePlayers();
   readonly mobs = new RemoteMobs();
+  readonly signs = new SignLabels();
   private deltas = new Map<string, SubDelta>();
   private clock = { serverNow: 0, at: 0, epoch: 0 };
   listeners: { inv?: () => void; stats?: () => void; chat?: (from: string, text: string, system: boolean) => void; error?: (code: string) => void; status?: (s: string) => void;
-    mode?: () => void; journal?: (fresh: string[]) => void; goal?: () => void; notice?: (text: string) => void } = {};
+    mode?: () => void; signEdit?: (x: number, y: number, z: number, text: string) => void; journal?: (fresh: string[]) => void; goal?: () => void; notice?: (text: string) => void } = {};
 
   constructor(readonly net: NetClient) {
     net.on(S.SubDelta, (m) => {
@@ -43,10 +47,18 @@ export class MultiBackend implements GameBackend {
       const { cx, cy, cz, i } = toSub(m.x, m.y, m.z);
       const k = subKey(cx, cy, cz);
       const d = this.deltas.get(k) ?? new Map(); d.set(i, m.block); this.deltas.set(k, d);
-      this.game?.world.store.set(m.x, m.y, m.z, m.block as Block);
+      if (this.game) {
+        // someone else's change (ours was already predicted): hear it, softer when far
+        const old = this.game.world.store.get(m.x, m.y, m.z);
+        if (old !== m.block) {
+          const p = this.game.player.body.pos, g = distanceGain(Math.hypot(m.x + 0.5 - p[0], m.y + 0.5 - p[1], m.z + 0.5 - p[2]));
+          if (m.block === Block.Air) sfx.block('break', old, g); else sfx.block('place', m.block, g);
+        }
+        this.game.world.store.set(m.x, m.y, m.z, m.block as Block);
+      }
     });
     net.on(S.Players, (m) => { const now = performance.now(); for (const p of m.list) this.remotes.push(now, p.id, p); });
-    net.on(S.Mobs, (m) => this.mobs.push(performance.now(), m.list));
+    net.on(S.Mobs, (m) => { this.mobs.push(performance.now(), m.list); this.mobVoices(m.list); });
     net.on(S.PlayerInfo, (m) => this.remotes.setInfo(m.id, m.name, m.left));
     net.on(S.Time, (m) => this.setClock(m.now, m.epoch));
     net.on(S.Inv, (m) => { this.inventory = m.slots; this.listeners.inv?.(); });
@@ -56,6 +68,7 @@ export class MultiBackend implements GameBackend {
     net.on(S.Journal, (m) => { this.journal = m.ids; this.listeners.journal?.(m.fresh); });
     net.on(S.Goal, (m) => { this.goal = { text: m.text, have: m.have, need: m.need }; this.listeners.goal?.(); });
     net.on(S.Notice, (m) => this.listeners.notice?.(m.text));
+    net.on(S.Signs, (m) => this.signs.apply(m.list));
     net.on(S.Correct, (m) => { if (this.game) { this.game.player.body.pos = [m.x, m.y, m.z]; this.game.player.body.vel = [0, 0, 0]; } });
     net.on('error', (c) => this.listeners.error?.(c));
     net.on('close', () => this.listeners.status?.('연결이 끊겼어요. 다시 연결하는 중…'));
@@ -87,20 +100,24 @@ export class MultiBackend implements GameBackend {
     this.net.send({ t: C.BlockReq, op: 0, x, y, z, block: 0, slot: this.selected });
     this.game.world.store.set(x, y, z, Block.Air); // prediction; server echoes or corrects
   }
-  placeBlock(x: number, y: number, z: number) {
+  placeBlock(x: number, y: number, z: number, _face?: [number, number, number], as?: number) {
     const item = this.heldItem();
     if (item == null || item >= 256 || this.spectator || this.paused) return;
-    this.net.send({ t: C.BlockReq, op: 1, x, y, z, block: item, slot: this.selected });
-    this.game.world.store.set(x, y, z, item as Block);
+    const block = as != null && placeItem(as) === item ? as : item; // a top slab or a turned step
+    this.net.send({ t: C.BlockReq, op: 1, x, y, z, block, slot: this.selected });
+    this.game.world.store.set(x, y, z, block as Block);
+    if (item === Block.Sign) this.listeners.signEdit?.(x, y, z, ''); // a new sign asks for its words
   }
-  /** Right-click: open a soul chest, or eat the held food. */
+  /** Right-click: open a soul chest, rewrite a sign, or eat the held food. */
   use(x: number, y: number, z: number) {
+    if (this.game.world.store.get(x, y, z) === Block.Sign && !this.spectator && !this.paused) { this.listeners.signEdit?.(x, y, z, this.signs.textAt(x, y, z)); return true; }
     if (this.game.world.store.get(x, y, z) === Block.SoulChest) { this.net.send({ t: C.Use, x, y, z, slot: this.selected }); return true; }
     const held = this.heldItem();
-    if (held != null && ITEMS[held]?.food) { this.net.send({ t: C.Eat, slot: this.selected }); return true; }
+    if (held != null && ITEMS[held]?.food) { this.net.send({ t: C.Eat, slot: this.selected }); sfx.play('eat'); return true; }
     return false;
   }
   respawn() { this.net.send({ t: C.Respawn }); }
+  writeSign(x: number, y: number, z: number, text: string) { this.net.send({ t: C.SignText, x, y, z, text }); }
   chat(text: string) { this.net.send({ t: C.Chat, text }); }
   owner(cmd: string, arg: string) { this.net.send({ t: C.Owner, cmd, arg }); }
   craft(recipe: string) { this.net.send({ t: C.Craft, recipe }); }
@@ -121,9 +138,29 @@ export class MultiBackend implements GameBackend {
     this.net.sendMove({ x: p[0], y: p[1], z: p[2], yaw: game.input.yaw, pitch: game.input.pitch, flags });
     this.remotes.update(performance.now());
     this.mobs.update(performance.now(), [p[0], p[1], p[2]]);
+    this.signs.update([p[0], p[1] + 1.6, p[2]]);
   }
 
-  attach(scene: THREE.Scene) { scene.add(this.remotes.group, this.mobs.group); }
+  private nextVoice = new Map<number, number>();
+  private mobHp = new Map<number, number>();
+  /** Creatures nearby call now and then, and cry out when hurt. */
+  private mobVoices(list: MobPose[]) {
+    if (!this.game) return;
+    const now = performance.now(), p = this.game.player.body.pos, seen = new Set<number>();
+    for (const m of list) {
+      seen.add(m.id);
+      const g = distanceGain(Math.hypot(m.x - p[0], m.y - p[1], m.z - p[2]));
+      const hp = this.mobHp.get(m.id);
+      if (hp != null && m.hp < hp) sfx.mob(m.kind as Mob, Math.max(g, 0.3), true);
+      this.mobHp.set(m.id, m.hp);
+      const next = this.nextVoice.get(m.id);
+      if (next == null) { this.nextVoice.set(m.id, now + 3000 + Math.random() * 12000); continue; }
+      if (now >= next) { if (g > 0) sfx.mob(m.kind as Mob, g * 0.7); this.nextVoice.set(m.id, now + 8000 + Math.random() * 14000); }
+    }
+    for (const id of this.mobHp.keys()) if (!seen.has(id)) { this.mobHp.delete(id); this.nextVoice.delete(id); }
+  }
+
+  attach(scene: THREE.Scene) { scene.add(this.remotes.group, this.mobs.group, this.signs.group); }
 
   tryAttack(game: Game) {
     if (this.spectator || this.paused) return true; // swallow the click: nothing to hit or mine
@@ -138,5 +175,5 @@ export class MultiBackend implements GameBackend {
     this.net.send({ t: C.Attack, target: hit.id, kind: hit.kind, slot: this.selected });
     return true;
   }
-  dispose() { this.net.close(); }
+  dispose() { this.net.close(); this.signs.dispose(); }
 }

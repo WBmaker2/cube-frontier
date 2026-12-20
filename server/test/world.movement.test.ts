@@ -86,3 +86,20 @@ test('fall damage uses the real ground, not the client flag', () => {
   for (let y = 79; y >= 70; y -= 1) { w.advance(100); a.send({ t: C.Move, x: 500.5, y, z: 500.5, yaw: 0, pitch: 0, flags: MOVE_GROUND }); }
   expect(p.stats.hp).toBe(10 - (10 - 3)); // 10 blocks → 7 damage
 });
+
+test('walking up a row of half blocks and steps is never corrected, and standing on one counts as ground', () => {
+  const { w, a, move, pos } = arena();
+  w.core.setBlock(502, 90, 500, Block.CobbleSlab);
+  w.core.setBlock(503, 90, 500, Block.CobbleSlab);
+  w.core.setBlock(504, 90, 500, Block.CobbleStair); // tall side toward +x
+  w.core.setBlock(505, 90, 500, Block.Cobble);
+  const path: [number, number][] = [[501.2, 90], [501.8, 90.5], [502.4, 90.5], [503.0, 90.5], [503.6, 90.5], [504.2, 90.5], [504.8, 91], [505.4, 91]];
+  for (const [x, y] of path) { w.advance(150); move(x, y); }
+  expect(a.conn.last(S.Correct)).toBeUndefined();
+  expect(pos()[1]).toBe(91);
+  for (let i = 0; i < 20; i++) { w.advance(100); move(505.4, 91); }
+  expect(a.conn.last(S.Correct)).toBeUndefined(); // no hover check: the full block holds us
+  w.core.teleport(a.conn.id, [502.5, 90.5, 500.5]);
+  for (let i = 0; i < 20; i++) { w.advance(100); move(502.5, 90.5); }
+  expect(pos()[1]).toBe(90.5); // resting on a half block is not hovering
+});

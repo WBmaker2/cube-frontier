@@ -86,3 +86,9 @@
 - 생물 모델: `client/src/render/mobModels.ts`의 박스 조합 모델. 몸통에 tiles/mob_*.png 텍스처를 입힘.
 - 효과음: `client/src/audio.ts`의 WebAudio 합성음. 외부 파일 없음.
 - 플레이어 모습: `client/src/render/entities.ts`의 박스 조합 탐험가. 외부 파일 없음.
+| tiles/wool_red.png | 스크립트로 기존 타일에서 파생 (tiles/wool.png를 빨강으로 물들임) | 없음 (자체 제작) | — | 2026-12-20 | Claude |
+| tiles/wool_yellow.png | 스크립트로 기존 타일에서 파생 (tiles/wool.png를 노랑으로 물들임) | 없음 (자체 제작) | — | 2026-12-20 | Claude |
+| tiles/wool_blue.png | 스크립트로 기존 타일에서 파생 (tiles/wool.png를 파랑으로 물들임) | 없음 (자체 제작) | — | 2026-12-20 | Claude |
+| tiles/wool_green.png | 스크립트로 기존 타일에서 파생 (tiles/wool.png를 초록으로 물들임) | 없음 (자체 제작) | — | 2026-12-20 | Claude |
+| tiles/brick.png | 스크립트로 기존 타일에서 파생 (tiles/cobble.png 결을 바탕으로 벽돌 줄무늬를 그림) | 없음 (자체 제작) | — | 2026-12-20 | Claude |
+| tiles/sign.png | 스크립트로 기존 타일에서 파생 (tiles/birch_plank.png에 테두리와 글줄 무늬를 그림) | 없음 (자체 제작) | — | 2026-12-20 | Claude |

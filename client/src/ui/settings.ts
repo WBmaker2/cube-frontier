@@ -2,15 +2,19 @@ import { h, clear } from './dom';
 import { DEFAULT_KEYS, type Action, type InputMode } from '../player/input';
 import type { Game } from '../game/game';
 import { sfx } from '../audio';
+import { loadRecoveryWords } from '../net/api';
 
 export type ColorBlind = 'off' | 'deut' | 'prot' | 'trit';
 export type Settings = {
   viewDist: number; renderScale: number; sensitivity: number; inputMode: InputMode;
   colorBlind: ColorBlind; shake: boolean; keys: Record<Action, string>;
   touchControls: 'auto' | 'on' | 'off'; volume: number;
+  /** Corner text: nothing, position (handy in class), or position + frame rate. */
+  info: InfoMode;
 };
+export type InfoMode = 'off' | 'coords' | 'full';
 export const DEFAULT_SETTINGS: Settings = {
-  viewDist: 4, renderScale: 1, sensitivity: 0.0025, inputMode: 'mouse', colorBlind: 'off', shake: true, keys: { ...DEFAULT_KEYS }, touchControls: 'auto', volume: 0.6,
+  viewDist: 4, renderScale: 1, sensitivity: 0.0025, inputMode: 'mouse', colorBlind: 'off', shake: true, keys: { ...DEFAULT_KEYS }, touchControls: 'auto', volume: 0.6, info: 'coords',
 };
 const KEY = 'cf-settings';
 const MODES: InputMode[] = ['mouse', 'touchpad', 'drag'];
@@ -43,6 +47,7 @@ export function loadSettings(): Settings {
     keys,
     touchControls: ['auto', 'on', 'off'].includes(raw.touchControls) ? raw.touchControls : d.touchControls,
     volume: clamp(raw.volume, 0, 1, d.volume),
+    info: ['off', 'coords', 'full'].includes(raw.info) ? raw.info : d.info,
   };
 }
 export function saveSettings(s: Settings) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage blocked */ } }
@@ -55,6 +60,18 @@ export function rebindKey(keys: Record<Action, string>, action: Action, code: st
   return out;
 }
 
+/** Corner lines for the HUD. */
+export function infoLines(mode: InfoMode, g: { fps: number; viewDist: number; pos: readonly number[]; online?: number }): string[] {
+  if (mode === 'off') return [];
+  const where = `위치 ${g.pos.map(Math.floor).join(', ')}`;
+  const who = g.online != null ? `접속 ${g.online}명` : null;
+  if (mode === 'coords') return [where, ...(who ? [who] : [])];
+  return [`${Math.round(g.fps)} fps · 시야 ${g.viewDist}`, where, ...(who ? [who] : [])];
+}
+
+/** View distance in words; the number is chunks of 16 blocks. */
+export function viewDistLabel(v: number) { return v <= 2 ? '아주 가까이' : v <= 3 ? '가까이' : v <= 5 ? '보통' : v <= 6 ? '멀리' : '아주 멀리'; }
+
 export const TOUCH_HINT = '왼쪽을 끌어 이동(끝까지 밀면 달리기) · 오른쪽을 끌어 둘러보기 · 짧게 톡 놓기 · 꾹 누르면 부수기';
 
 export function touchWanted(s: Settings) {
@@ -66,9 +83,11 @@ export function applySettings(game: Game, s: Settings) {
   game.input.keys = { ...s.keys };
   game.input.sensitivity = s.sensitivity;
   game.input.mode = s.inputMode;
+  game.viewTarget = s.viewDist;
   game.world.manager.setViewDistance(s.viewDist);
   game.setRenderScale(s.renderScale);
   game.shakeEnabled = s.shake;
+  game.infoMode = s.info;
   sfx.volume = s.volume;
   applyColorFilter(game.canvas, s.colorBlind);
 }
@@ -89,9 +108,9 @@ export function applyColorFilter(el: HTMLElement, mode: ColorBlind) {
 }
 
 const ACTION_NAMES: Record<Action, string> = {
-  forward: '앞으로', back: '뒤로', left: '왼쪽', right: '오른쪽', jump: '점프', sprint: '달리기', down: '내려가기(비행)', inventory: '가방·제작', chat: '채팅', fly: '비행(창작)', menu: '메뉴·닫기', journal: '탐험 기록',
+  forward: '앞으로', back: '뒤로', left: '왼쪽', right: '오른쪽', jump: '점프', sprint: '달리기', down: '내려가기(비행)', inventory: '가방·제작', chat: '채팅', fly: '비행(창작)', menu: '메뉴·닫기', journal: '탐험 기록', screenshot: '스크린샷',
 };
-const keyLabel = (c: string) => (c ? c.replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' 왼쪽').replace('Right', ' 오른쪽') : '(없음)');
+export const keyLabel = (c: string) => (c ? c.replace(/^Key/, '').replace(/^Digit/, '').replace('Control', 'Ctrl').replace('Escape', 'Esc').replace('Left', ' 왼쪽').replace('Right', ' 오른쪽') : '(없음)');
 
 export function showSettings(ui: HTMLElement, back: () => void, game?: Game) {
   let s = loadSettings();
@@ -123,17 +142,29 @@ export function showSettings(ui: HTMLElement, back: () => void, game?: Game) {
   };
   drawKeys();
   clear(ui);
-  ui.append(h('div', { class: 'screen' }, h('div', { class: 'card settings-card' },
+  ui.append(h('div', { class: 'screen' }, h('div', { class: 'card settings-card', role: 'dialog', 'aria-label': '설정' },
     h('h2', { class: 'title' }, '설정'),
-    row('시야 거리', range(2, 8, 1, s.viewDist, (v) => { s.viewDist = v; }, (v) => `${v}청크`)),
+    row('시야 거리', range(2, 8, 1, s.viewDist, (v) => { s.viewDist = v; }, viewDistLabel)),
     row('화면 선명도', range(0.5, 1, 0.05, s.renderScale, (v) => { s.renderScale = v; }, (v) => `${Math.round(v * 100)}%`)),
     row('시점 감도', range(0.0005, 0.01, 0.0005, s.sensitivity, (v) => { s.sensitivity = v; }, (v) => `${Math.round(v * 10000)}`)),
     row('조작 방식', select<InputMode>([['mouse', '마우스'], ['touchpad', '터치패드'], ['drag', '끌어서 보기']], s.inputMode, (v) => { s.inputMode = v; })),
     row('화면 조이스틱', select<'auto' | 'on' | 'off'>([['auto', '터치 화면이면 켜기'], ['on', '항상 켜기'], ['off', '끄기']], s.touchControls, (v) => { s.touchControls = v; })),
     row('색 보정', select<ColorBlind>([['off', '끄기'], ['deut', '적록(녹색약)'], ['prot', '적록(적색약)'], ['trit', '청황']], s.colorBlind, (v) => { s.colorBlind = v; })),
     row('맞을 때 화면 흔들림', select<'1' | '0'>([['1', '켜기'], ['0', '끄기']], s.shake ? '1' : '0', (v) => { s.shake = v === '1'; })),
+    row('화면 정보', select<InfoMode>([['coords', '위치만'], ['full', '위치와 fps'], ['off', '끄기']], s.info, (v) => { s.info = v; })),
     row('효과음 크기', range(0, 1, 0.1, s.volume, (v) => { s.volume = v; }, (v) => `${Math.round(v * 100)}%`)),
     h('h3', {}, '키 설정'), keyList,
+    recoveryRow(),
     h('button', { class: 'btn alt', onclick: () => { s = { ...DEFAULT_SETTINGS, keys: { ...DEFAULT_KEYS } }; save(); showSettings(ui, back, game); } }, '기본값으로'),
     h('button', { class: 'btn', onclick: back }, '돌아가기'))));
+}
+
+/** Recovery words saved on this device at sign-up: show them again with a copy button. */
+function recoveryRow(): HTMLElement | null {
+  const words = loadRecoveryWords();
+  if (!words) return null;
+  const box = h('p', { class: 'recovery-words', hidden: true }, words.join(' · '));
+  const copy = h('button', { class: 'btn alt small', hidden: true, onclick: () => { void navigator.clipboard?.writeText(words.join(' ')).then(() => { copy.textContent = '복사했어요'; }, () => { copy.textContent = '복사할 수 없어요. 직접 적어 주세요'; }); } }, '복사');
+  const show = h('button', { class: 'btn alt small', onclick: () => { box.hidden = !box.hidden; copy.hidden = box.hidden; show.textContent = box.hidden ? '보기' : '숨기기'; } }, '보기');
+  return h('div', {}, h('h3', {}, '계정 복구 단어'), h('div', { class: 'setrow' }, h('span', {}, '다른 기기에서 계정을 되찾을 때 써요'), show, copy), box);
 }

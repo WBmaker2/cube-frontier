@@ -1,7 +1,7 @@
 // Load test (design §4.2): N bots walk and edit blocks in one world; a 16th bot must get WORLD_FULL.
 // Usage: npm run loadtest -- --url http://127.0.0.1:8787 --origin http://localhost:4173 --bots 15 --minutes 10
 // (--world <id> --invite <code> joins an existing world; otherwise a new creative world is made by bot 0.)
-import { C, S, encodeClient, decodeServer } from '../shared/src/protocol';
+import { C, S, encodeClient, decodeServer, wsQuery } from '../shared/src/protocol';
 import { Block } from '../shared/src/blocks';
 
 const arg = (k: string, d: string) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
@@ -19,7 +19,7 @@ type Bot = { i: number; token: string; ws?: WebSocket; spawn?: [number, number, 
 
 function connect(bot: Bot, worldId: string): Promise<'ok' | 'full' | 'fail'> {
   return new Promise((res) => {
-    const ws = new WebSocket(`${BASE.replace(/^http/, 'ws')}/ws/${worldId}?token=${encodeURIComponent(bot.token)}`, { headers: { origin: ORIGIN } } as any);
+    const ws = new WebSocket(`${BASE.replace(/^http/, 'ws')}/ws/${worldId}?${wsQuery(bot.token)}`, { headers: { origin: ORIGIN } } as any);
     ws.binaryType = 'arraybuffer';
     bot.ws = ws;
     let settled = false;

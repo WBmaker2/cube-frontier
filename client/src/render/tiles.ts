@@ -1,4 +1,4 @@
-import { Block } from '@shared/blocks';
+import { Block, materialOf } from '@shared/blocks';
 
 /** Tile names per block face: [top, side, bottom]. Atlas files are assets/raw/tiles/<name>.png */
 export const BLOCK_TILES: Partial<Record<Block, [string, string, string]>> = {
@@ -32,11 +32,17 @@ export const BLOCK_TILES: Partial<Record<Block, [string, string, string]>> = {
   [Block.CrystalAltar]: ['altar_top', 'altar_side', 'cobble'],
   [Block.Cobble]: ['cobble', 'cobble', 'cobble'],
   [Block.Wool]: ['wool', 'wool', 'wool'],
+  [Block.RedWool]: ['wool_red', 'wool_red', 'wool_red'],
+  [Block.YellowWool]: ['wool_yellow', 'wool_yellow', 'wool_yellow'],
+  [Block.BlueWool]: ['wool_blue', 'wool_blue', 'wool_blue'],
+  [Block.GreenWool]: ['wool_green', 'wool_green', 'wool_green'],
+  [Block.Brick]: ['brick', 'brick', 'brick'],
+  [Block.Sign]: ['birch_plank', 'sign', 'birch_plank'],
 };
 
 /** face: 0 +x, 1 -x, 2 +y (top), 3 -y (bottom), 4 +z, 5 -z */
 export function tileName(block: Block, face: number): string {
-  const t = BLOCK_TILES[block] ?? ['missing', 'missing', 'missing'];
+  const t = BLOCK_TILES[materialOf(block) as Block] ?? ['missing', 'missing', 'missing'];
   return face === 2 ? t[0] : face === 3 ? t[2] : t[1];
 }
 

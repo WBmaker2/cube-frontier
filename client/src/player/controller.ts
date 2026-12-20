@@ -3,12 +3,14 @@ import { Block, BLOCKS } from '@shared/blocks';
 import { inWorld } from '@shared/coords';
 import { mineTimeMs } from '@shared/items';
 import { newBody, stepPhysics, type PlayerBody, type MoveInput } from './physics';
-import { raycast } from './raycast';
+import { raycast, type RayHit } from './raycast';
+import { placedBlock, shapeBoxes } from '@shared/shapes';
 
 export interface BlockWorld { get(x: number, y: number, z: number): Block }
 export interface BlockActions {
   breakBlock(x: number, y: number, z: number): void;
-  placeBlock(x: number, y: number, z: number, face: [number, number, number]): void;
+  /** `block` is what the held item becomes there (a top slab, a turned step), or the item itself. */
+  placeBlock(x: number, y: number, z: number, face: [number, number, number], block: number): void;
   heldItem(): number | null;
   /** Right-click on a block before placing (open a soul chest, eat). Return true when handled. */
   use?(x: number, y: number, z: number): boolean;
@@ -23,7 +25,9 @@ export class PlayerController {
   ghost = false;
   /** Teacher pause: the body does not move. */
   frozen = false;
-  target: { hit: [number, number, number]; face: [number, number, number] } | null = null;
+  target: RayHit | null = null;
+  /** Facing used to turn steps when placing them. */
+  yaw = 0;
   private mining: { key: string; t: number; need: number } | null = null;
   breaking = false;
   sprintAllowed = true;
@@ -37,7 +41,7 @@ export class PlayerController {
   solid = (x: number, y: number, z: number) => {
     if (this.ghost) return false;
     if (!inWorld(x, y, z)) return y < 0;
-    return BLOCKS[this.world.get(x, y, z)]?.solid ?? false;
+    return shapeBoxes(this.world.get(x, y, z));
   };
 
   update(dt: number, inp: MoveInput, pitch: number, loaded: boolean) {
@@ -51,9 +55,11 @@ export class PlayerController {
     this.camera.position.set(x, y + EYE, z);
     this.camera.rotation.set(pitch, inp.yaw, 0, 'YXZ');
     const dir = new THREE.Vector3(0, 0, -1).applyEuler(this.camera.rotation);
+    this.yaw = inp.yaw;
     this.target = raycast([x, y + EYE, z], [dir.x, dir.y, dir.z], 5, (bx, by, bz) => {
       const b = this.world.get(bx, by, bz);
-      return b !== Block.Air && b !== Block.Water;
+      if (b === Block.Air || b === Block.Water) return false;
+      return BLOCKS[b]?.shape ? shapeBoxes(b) : true; // half blocks and steps are aimed at by their real shape
     });
     if (this.ghost) this.target = null;
     this.updateMining(dt);
@@ -83,9 +89,12 @@ export class PlayerController {
     if (this.actions.use?.(x, y, z)) return;
     const px = x + fx, py = y + fy, pz = z + fz;
     if (!inWorld(px, py, pz)) return;
+    const held = this.actions.heldItem();
+    const block = held != null && held < 256 ? placedBlock(held, this.target.face, this.target.point[1] - py, this.yaw) : held ?? 0;
     // don't place inside our own body
     const [bx, by, bz] = this.body.pos;
-    if (px + 1 > bx - 0.3 && px < bx + 0.3 && pz + 1 > bz - 0.3 && pz < bz + 0.3 && py + 1 > by && py < by + 1.8) return;
-    this.actions.placeBlock(px, py, pz, this.target.face);
+    const boxes = shapeBoxes(block) ?? [];
+    if (boxes.some((q) => px + q[3] > bx - 0.3 && px + q[0] < bx + 0.3 && pz + q[5] > bz - 0.3 && pz + q[2] < bz + 0.3 && py + q[4] > by + 1e-3 && py + q[1] < by + 1.8)) return;
+    this.actions.placeBlock(px, py, pz, this.target.face, block);
   }
 }

@@ -37,6 +37,8 @@ export interface TouchActions {
   /** Bag, chat, journal: routed like the keyboard shortcuts. */
   action(a: Action): void;
   menu(): void;
+  /** Optional camera button (saves a picture of the screen). */
+  screenshot?(): void;
   canFly(): boolean; flying(): boolean; toggleFly(): void;
 }
 
@@ -85,6 +87,7 @@ export class TouchControls {
     bar.append(btn('tmenu', '☰', none, () => act.menu(), '메뉴'));
     const labels: Record<TouchButton, string> = { inventory: '가방', chat: '채팅', journal: '기록' };
     for (const b of buttons) bar.append(btn('t' + b, labels[b], none, () => act.action(b)));
+    if (act.screenshot) bar.append(btn('tshot', '📷', none, () => act.screenshot!(), '스크린샷 저장'));
     if (fullscreenSupported()) bar.append(btn('tfull', '⛶', none, () => toggleFullscreen(), '전체 화면'));
     this.flyBtn = btn('tfly', '비행', () => act.toggleFly());
     this.downBtn = btn('tdown', '내려', () => { input.external.down = true; }, () => { input.external.down = false; });

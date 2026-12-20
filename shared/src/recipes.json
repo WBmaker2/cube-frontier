@@ -716,5 +716,239 @@
    }
   ],
   "station": "altar"
+ },
+ {
+  "id": "wool_red",
+  "out": {
+   "item": 31,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 30,
+    "count": 1
+   },
+   {
+    "item": 4,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "wool_yellow",
+  "out": {
+   "item": 32,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 30,
+    "count": 1
+   },
+   {
+    "item": 5,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "wool_blue",
+  "out": {
+   "item": 33,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 30,
+    "count": 1
+   },
+   {
+    "item": 7,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "wool_green",
+  "out": {
+   "item": 34,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 30,
+    "count": 1
+   },
+   {
+    "item": 12,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "brick",
+  "out": {
+   "item": 35,
+   "count": 2
+  },
+  "in": [
+   {
+    "item": 7,
+    "count": 2
+   }
+  ],
+  "station": "smelter"
+ },
+ {
+  "id": "sign_silverbirch",
+  "out": {
+   "item": 36,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "sign_redmaple",
+  "out": {
+   "item": 36,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 2
+   },
+   {
+    "item": 256,
+    "count": 1
+   }
+  ],
+  "station": "hand"
+ },
+ {
+  "id": "slab_cobble",
+  "out": {
+   "item": 37,
+   "count": 6
+  },
+  "in": [
+   {
+    "item": 29,
+    "count": 3
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "stair_cobble",
+  "out": {
+   "item": 41,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 29,
+    "count": 6
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "slab_silverbirch",
+  "out": {
+   "item": 38,
+   "count": 6
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 3
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "stair_silverbirch",
+  "out": {
+   "item": 42,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 9,
+    "count": 6
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "slab_redmaple",
+  "out": {
+   "item": 39,
+   "count": 6
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 3
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "stair_redmaple",
+  "out": {
+   "item": 43,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 11,
+    "count": 6
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "slab_brick",
+  "out": {
+   "item": 40,
+   "count": 6
+  },
+  "in": [
+   {
+    "item": 35,
+    "count": 3
+   }
+  ],
+  "station": "anvil"
+ },
+ {
+  "id": "stair_brick",
+  "out": {
+   "item": 44,
+   "count": 4
+  },
+  "in": [
+   {
+    "item": 35,
+    "count": 6
+   }
+  ],
+  "station": "anvil"
  }
 ]

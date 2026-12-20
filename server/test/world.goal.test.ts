@@ -82,3 +82,45 @@ test('goal updates are sent at most once per second', () => {
   w.advance(1000); w.core.tick();
   expect(o.conn.last(S.Goal)?.have).toBe(5);
 });
+
+test('a dig goal counts blocks of that kind broken by anyone', () => {
+  const w = setup();
+  const a = join(w.core, 'owner'), b = join(w.core, 'b');
+  a.send({ t: C.Owner, cmd: 'goal', arg: '캐기 유리 2' });
+  expect(b.conn.last(S.Goal)).toMatchObject({ text: '유리 2개 캐기', have: 0, need: 2 });
+  for (const x of [500, 501]) {
+    w.core.setBlock(x, 80, 500, Block.Glass);
+    w.core.teleport(b.conn.id, [x + 0.5, 81, 502.5]);
+    w.advance(5000);
+    b.send({ t: C.BlockReq, op: 0, x, y: 80, z: 500, block: 0, slot: 0 });
+  }
+  expect(sys(a.conn)).toContain('학급 과제를 해냈어요! 유리 2개 캐기 완료');
+  expect(w.goal.current()).toBeNull();
+});
+
+test('a gather goal waits for everyone online (but the owner) to reach the owner\'s spot', () => {
+  const w = setup();
+  const a = join(w.core, 'owner'), b = join(w.core, 'b'), c = join(w.core, 'c');
+  w.core.teleport(a.conn.id, [600.5, 70, 600.5]);
+  a.send({ t: C.Owner, cmd: 'goal', arg: '모이기' });
+  expect(w.goal.current()).toMatchObject({ kind: 'gather', need: 2, at: [600, 70, 600] });
+  expect(c.conn.last(S.Goal)!.text).toBe('(600, 70, 600)에 모이기');
+  const arrive = (who: string, pos: [number, number, number]) => { const p = byKey(w.core, who); p.pos = pos; w.core.hooks.onMoved!(p, pos[1]); };
+  arrive('b', [602, 70, 601]);
+  arrive('b', [601, 70, 600]); // counted once
+  expect(w.goal.current()!.have).toBe(1);
+  arrive('c', [650, 70, 600]); // too far
+  expect(w.goal.current()!.have).toBe(1);
+  arrive('c', [600, 71, 599]);
+  expect(w.goal.current()).toBeNull();
+  expect(sys(b.conn)).toContain('모이기 완료');
+});
+
+test('gathering needs someone else online; usage is explained', () => {
+  const w = setup();
+  const a = join(w.core, 'owner');
+  a.send({ t: C.Owner, cmd: 'goal', arg: '모이기' });
+  expect(sys(a.conn)).toContain('다른 접속자가 없어서');
+  a.send({ t: C.Owner, cmd: 'goal', arg: '캐기 심층암 3' });
+  expect(sys(a.conn)).toContain('부술 수 없는 블록');
+});

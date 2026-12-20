@@ -1,6 +1,7 @@
 import { Block, BLOCKS } from '../../../shared/src/blocks';
+import { pointInBlock } from '../../../shared/src/shapes';
 import { toSub, subKey, SUBS_Y, subInWorld } from '../../../shared/src/coords';
-import { generateSub, spawnPoint } from '../../../shared/src/worldgen';
+import { generateSub, spawnPoint, type Template } from '../../../shared/src/worldgen';
 import { encodeDelta, type SubDelta } from '../../../shared/src/delta';
 import { C, S, decodeClient, encodeServer, type ClientMsg, type ServerMsg, type Stack } from '../../../shared/src/protocol';
 import { MOVE_FLY } from '../../../shared/src/survival';
@@ -9,7 +10,7 @@ import { validateBlockReq, type BlockReject } from './blockRules';
 import type { WorldPersist, PlayerRecord } from './persistence';
 
 export type GameMode = 'survival' | 'creative';
-export interface WorldInit { worldId: string; seed: number; ownerKey: string; persist: WorldPersist; now: () => number; mode: GameMode; pvp?: boolean; epoch?: number }
+export interface WorldInit { template?: Template; worldId: string; seed: number; ownerKey: string; persist: WorldPersist; now: () => number; mode: GameMode; pvp?: boolean; epoch?: number }
 
 export interface PlayerState {
   key: string; nickname: string; conn: Conn; slot: number; isOwner: boolean;
@@ -38,7 +39,8 @@ export class WorldCore {
   readonly players = new Map<string, PlayerState>(); // by conn id
   private deltas = new Map<string, SubDelta>();
   private baseCache = new Map<string, Uint8Array>();
-  readonly spawn: [number, number, number];
+  /** Where new players and respawns start; the owner can move it (/시작점). */
+  spawn: [number, number, number];
   readonly epoch: number;
   mode: GameMode; pvp: boolean;
   lastRejection: BlockReject | null = null;
@@ -84,7 +86,7 @@ export class WorldCore {
     this.seats = { online: new Set(), reserved: new Map(), ownerKey: init.ownerKey };
     this.mode = init.mode; this.pvp = init.pvp ?? false;
     const sp = init.persist.meta('spawn');
-    this.spawn = sp ? JSON.parse(sp) : spawnPoint(init.seed);
+    this.spawn = sp ? JSON.parse(sp) : spawnPoint(init.seed, init.template);
     if (!sp) init.persist.setMeta('spawn', JSON.stringify(this.spawn));
     const ep = init.persist.meta('epoch');
     this.epoch = ep ? Number(ep) : init.epoch ?? init.now();
@@ -129,7 +131,7 @@ export class WorldCore {
     };
     this.players.set(conn.id, p);
     this.resetMovement(p);
-    this.send(p, { t: S.Welcome, seed: this.init.seed, playerId: slot, spawn: p.pos, epoch: this.epoch, now: this.now, pvp: this.pvp, mode: this.mode === 'creative' ? 1 : 0, isOwner });
+    this.send(p, { t: S.Welcome, seed: this.init.seed, playerId: slot, spawn: p.pos, epoch: this.epoch, now: this.now, pvp: this.pvp, mode: (this.mode === 'creative' ? 1 : 0) | (this.init.template === 'flat' ? 2 : 0), isOwner });
     for (const o of this.players.values()) {
       if (o === p) continue;
       if (!o.spectator) this.send(p, { t: S.PlayerInfo, id: o.slot, name: o.nickname, left: false });
@@ -195,7 +197,7 @@ export class WorldCore {
       return true;
     }
     if (!frozen && !p.spectator) return false;
-    const acts = m.t === C.BlockReq || m.t === C.Attack || m.t === C.Use || m.t === C.Eat || (p.spectator && m.t === C.Craft);
+    const acts = m.t === C.BlockReq || m.t === C.SignText || m.t === C.Attack || m.t === C.Use || m.t === C.Eat || (p.spectator && m.t === C.Craft);
     if (acts && m.t === C.BlockReq) this.reject(p, 'PAUSED', m);
     return acts;
   }
@@ -232,11 +234,12 @@ export class WorldCore {
   onGround(pos: readonly number[]) {
     const [x, y, z] = pos;
     if (this.climbable(x, y, z)) return true;
-    const by = Math.floor(y - 0.05);
-    for (const dx of [-HALF_W, HALF_W]) for (const dz of [-HALF_W, HALF_W]) if (this.isSolid(Math.floor(x + dx), by, Math.floor(z + dz))) return true;
+    for (const dx of [-HALF_W, HALF_W]) for (const dz of [-HALF_W, HALF_W]) if (this.solidAt(x + dx, y - 0.05, z + dz)) return true;
     return false;
   }
-  private insideWall(x: number, y: number, z: number) { return this.isSolid(Math.floor(x), Math.floor(y + 0.05), Math.floor(z)) || this.isSolid(Math.floor(x), Math.floor(y + 1.2), Math.floor(z)); }
+  private insideWall(x: number, y: number, z: number) { return this.solidAt(x, y + 0.05, z) || this.solidAt(x, y + 1.2, z); }
+  /** Is this point inside a solid part of a block (half blocks and steps count only where they are)? */
+  private solidAt(x: number, y: number, z: number) { return pointInBlock(this.inWorldBlock(Math.floor(x), Math.floor(y), Math.floor(z)), x, y, z); }
 
   private onMove(p: PlayerState, m: Extract<ClientMsg, { t: C.Move }>) {
     const now = this.now;
@@ -316,7 +319,7 @@ export class WorldCore {
     const k = subKey(cx, cy, cz);
     let b = this.baseCache.get(k);
     if (!b) {
-      b = generateSub(this.init.seed, cx, cy, cz);
+      b = generateSub(this.init.seed, cx, cy, cz, this.init.template);
       if (this.baseCache.size > 256) this.baseCache.delete(this.baseCache.keys().next().value!);
       this.baseCache.set(k, b);
     }

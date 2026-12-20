@@ -87,3 +87,17 @@ test('/위치 lists the other players and their block coordinates to the owner',
   expect(sys(o.conn)).toContain('토끼 (12, 70, 29)');
   expect(w.room.positions().map((q) => q.name)).toEqual(['owner', '토끼']);
 });
+
+test('/시작점 moves where newcomers start, and it is kept', () => {
+  const w = setup();
+  const a = join(w.core, 'owner');
+  w.core.teleport(a.conn.id, [700.3, 66, 701.8]);
+  a.send({ t: C.Owner, cmd: 'spawn', arg: '' });
+  expect(w.core.spawn).toEqual([700.5, 66, 701.5]);
+  expect(JSON.parse(w.persist.meta('spawn')!)).toEqual([700.5, 66, 701.5]);
+  const b = join(w.core, 'newcomer');
+  expect(b.conn.last(S.Welcome)!.spawn).toEqual([700.5, 66, 701.5]);
+  const c = join(w.core, 'c');
+  c.send({ t: C.Owner, cmd: 'spawn', arg: '' });
+  expect(w.core.spawn).toEqual([700.5, 66, 701.5]); // only the owner
+});

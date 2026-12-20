@@ -99,3 +99,17 @@ test('being replaced by another tab (close 4000) stops reconnecting and reports 
   expect(errors).toEqual(['REPLACED']);
   vi.useRealTimers();
 });
+
+test('OUTDATED (old build after a deploy) stops reconnecting', () => {
+  vi.useFakeTimers();
+  const { net, ws } = setup();
+  const errors: string[] = [];
+  net.on('error', (c) => errors.push(c));
+  net.connect(); ws().open();
+  ws().recv({ t: S.Error, code: 'OUTDATED' });
+  ws().drop(4003);
+  vi.advanceTimersByTime(60_000);
+  expect(errors).toEqual(['OUTDATED']);
+  expect(FakeWS.all).toHaveLength(1);
+  vi.useRealTimers();
+});

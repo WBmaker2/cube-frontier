@@ -1,6 +1,6 @@
 import { sfx } from '../audio';
 import * as THREE from 'three';
-import { Block } from '@shared/blocks';
+import { Block, BLOCKS } from '@shared/blocks';
 import { WorldView } from './worldView';
 import { PlayerController, EYE } from '../player/controller';
 import { Input, type InputMode, type Action } from '../player/input';
@@ -10,7 +10,7 @@ import { averageTiles, atlasPixels, type AtlasMeta } from '../render/atlas';
 export interface GameBackend {
   /** Called when the player finishes mining a block. */
   breakBlock(x: number, y: number, z: number): void;
-  placeBlock(x: number, y: number, z: number, face: [number, number, number]): void;
+  placeBlock(x: number, y: number, z: number, face: [number, number, number], block: number): void;
   heldItem(): number | null;
   /** Called every frame (send movement, process timers). */
   tick(game: Game, dt: number): void;
@@ -24,7 +24,34 @@ export interface GameBackend {
   dispose?(): void;
 }
 
-export interface GameOptions { seed: number; spawn: [number, number, number]; viewDist: number; renderScale: number; inputMode: InputMode; sensitivity: number; atlas: { meta: AtlasMeta; image: TexImageSource | ImageData } }
+/** Pure rule for automatic view distance (min 2). `goodFor` = seconds in a row at 50+ fps. */
+export function nextViewDist(fps: number, view: number, target: number, goodFor: number, window: number): { view: number; goodFor: number } {
+  if (fps < 25) return { view: Math.max(2, Math.min(view, view - 1)), goodFor: 0 };
+  if (fps < 50 || view >= target) return { view: Math.min(view, Math.max(target, 2)), goodFor: 0 };
+  const g = goodFor + window;
+  return g >= 10 ? { view: view + 1, goodFor: 0 } : { view, goodFor: g };
+}
+
+/** File name for a screenshot taken now (local time), e.g. 큐브프런티어-2026-12-20-1530.png */
+export function screenshotName(d = new Date()) {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `큐브프런티어-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+}
+
+/** Saves the next frame to the device's downloads. Nothing is uploaded. */
+export async function saveScreenshot(game: Game) {
+  const blob = await game.screenshot();
+  if (!blob) return false;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = screenshotName();
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  game.onScreenshot?.();
+  return true;
+}
+
+export interface GameOptions { template?: 'natural' | 'flat'; seed: number; spawn: [number, number, number]; viewDist: number; renderScale: number; inputMode: InputMode; sensitivity: number; atlas: { meta: AtlasMeta; image: TexImageSource | ImageData } }
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -41,6 +68,12 @@ export class Game {
   running = false;
   private raf = 0;
   onFrame: (dt: number) => void = () => {};
+  /** Called after a screenshot was saved (the HUD shows a note). */
+  onScreenshot: (() => void) | null = null;
+  /** Corner text setting (settings → 화면 정보). */
+  infoMode: 'off' | 'coords' | 'full' = 'coords';
+  /** Menu key (Esc by default); `free` is false when a panel or the pause card already had the keyboard. */
+  onMenu: ((free: boolean) => void) | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement, public backend: GameBackend, private opts: GameOptions) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
@@ -52,14 +85,15 @@ export class Game {
     tex.needsUpdate = true;
     const px = atlasPixels(opts.atlas.image, opts.atlas.meta.size);
     const avg = px ? averageTiles(px, opts.atlas.meta.size, opts.atlas.meta.tile) : null;
-    this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist, avg);
+    this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist, avg, opts.template);
+    this.viewTarget = opts.viewDist;
     this.scene.add(this.world.meshes.group, this.overlay);
     this.highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)), new THREE.LineBasicMaterial({ color: 0xece3c8, transparent: true, opacity: 0.7 }));
     this.highlight.visible = false;
     this.scene.add(this.highlight);
     this.player = new PlayerController(opts.spawn, this.camera, this.world.store, {
-      breakBlock: (x, y, z) => { this.backend.breakBlock(x, y, z); sfx.play('break'); },
-      placeBlock: (x, y, z, f) => { this.backend.placeBlock(x, y, z, f); sfx.play('place'); },
+      breakBlock: (x, y, z) => { const was = this.world.store.get(x, y, z); this.backend.breakBlock(x, y, z); sfx.block('break', was); },
+      placeBlock: (x, y, z, f, b) => { this.backend.placeBlock(x, y, z, f, b); sfx.block('place', b); },
       heldItem: () => this.backend.heldItem(),
       use: (x, y, z) => this.backend.use?.(x, y, z) ?? false,
     });
@@ -67,15 +101,22 @@ export class Game {
       onBreakStart: () => { if (this.backend.tryAttack?.(this)) return; this.player.breaking = true; },
       onBreakEnd: () => { this.player.breaking = false; },
       onPlace: () => this.player.place(),
-      onAction: (a) => this.backend.onAction?.(this, a),
+      onAction: (a) => {
+        // free = nothing (panel, chat, pause) had the keyboard before this key
+        const free = this.input.enabled;
+        this.backend.onAction?.(this, a);
+        if (a === 'menu') this.onMenu?.(free);
+        if (a === 'screenshot' && free) void saveScreenshot(this);
+      },
       onHotbar: (i) => this.backend.onHotbar?.(i),
       onHotbarScroll: (d) => this.backend.onHotbarScroll?.(d),
     });
     this.input.sensitivity = opts.sensitivity;
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', this.onResize);
   }
 
+  private onResize = () => this.resize();
   resize() {
     const w = innerWidth, h = innerHeight;
     this.renderer.setSize(w, h, false);
@@ -110,7 +151,55 @@ export class Game {
   /** Short camera shake when hurt (can be turned off in settings). */
   shake() { if (this.shakeEnabled) this.shakeT = 0.25; }
 
-  stop() { this.running = false; cancelAnimationFrame(this.raf); this.backend.dispose?.(); }
+  private shotWaiters: ((b: Blob | null) => void)[] = [];
+  /** A PNG of the next rendered frame (read right after drawing, so the canvas needs no preserved buffer). */
+  screenshot(): Promise<Blob | null> { return new Promise((r) => this.shotWaiters.push(r)); }
+
+  private disposed = false;
+  /** Ends this game for good: loop, backend, input listeners, workers and GPU memory. Safe to call twice. */
+  stop() {
+    this.running = false; cancelAnimationFrame(this.raf);
+    if (this.disposed) return;
+    this.disposed = true;
+    this.backend.dispose?.();
+    this.input.destroy();
+    window.removeEventListener('resize', this.onResize);
+    this.world.dispose();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose?.();
+      for (const mat of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) mat.dispose();
+    });
+    this.renderer.dispose();
+  }
+  get isDisposed() { return this.disposed; }
+
+  private stepDist = 0;
+  private wasInWater = false;
+  private lastPos: number[] | null = null;
+  /** Footsteps on what is underfoot, a splash into water, a thud on a hard landing, and digging. */
+  private bodySounds() {
+    const b = this.player.body, p = b.pos, s = this.world.store, f = Math.floor;
+    if (this.player.ghost) { this.lastPos = [...p]; return; }
+    const inWater = s.get(f(p[0]), f(p[1] + 0.1), f(p[2])) === Block.Water;
+    if (inWater && !this.wasInWater && this.lastPos && this.lastPos[1] - p[1] > 0.02) sfx.play('splash', 0.8);
+    this.wasInWater = inWater;
+    if (b.landedFrom > 1.2 && !inWater) sfx.play('land', Math.min(1, 0.3 + b.landedFrom / 6));
+    if (this.lastPos) {
+      const moved = Math.hypot(p[0] - this.lastPos[0], p[2] - this.lastPos[2]);
+      if ((b.onGround || inWater) && !this.player.fly && moved < 1) {
+        this.stepDist += moved;
+        if (this.stepDist >= (this.player.sprinting ? 2.1 : 1.7)) {
+          this.stepDist = 0;
+          const under = inWater ? Block.Water : s.get(f(p[0]), f(p[1] - 0.05), f(p[2]));
+          if (under !== Block.Air) sfx.block('step', under);
+        }
+      }
+    }
+    this.lastPos = [...p];
+    const t = this.player.target;
+    if (t && this.player.mineProgress > 0) sfx.block('dig', s.get(t.hit[0], t.hit[1], t.hit[2]));
+  }
 
   private frame(dt: number) {
     const inp = this.input.move(this.player.fly);
@@ -119,7 +208,13 @@ export class Game {
     this.world.update([p[0], p[1] + EYE, p[2]]);
     const tgt = this.player.target;
     this.highlight.visible = !!tgt;
-    if (tgt) this.highlight.position.set(tgt.hit[0] + 0.5, tgt.hit[1] + 0.5, tgt.hit[2] + 0.5);
+    if (tgt) {
+      // a half block gets a half-height outline
+      const shape = BLOCKS[this.world.store.get(tgt.hit[0], tgt.hit[1], tgt.hit[2])]?.shape;
+      const half = shape === 'slab' || shape === 'slabTop';
+      this.highlight.scale.set(1, half ? 0.5 : 1, 1);
+      this.highlight.position.set(tgt.hit[0] + 0.5, tgt.hit[1] + (shape === 'slab' ? 0.25 : shape === 'slabTop' ? 0.75 : 0.5), tgt.hit[2] + 0.5);
+    }
     const tod = this.backend.timeOfDay();
     const sky = skyFor(tod.phase, tod.t);
     const underwater = this.world.store.get(Math.floor(p[0]), Math.floor(p[1] + EYE), Math.floor(p[2])) === Block.Water;
@@ -128,19 +223,32 @@ export class Game {
     this.scene.background = fogColor;
     this.world.meshes.setEnvironment(sky.daylight, fogColor, far);
     this.backend.tick(this, dt);
+    this.bodySounds();
     this.onFrame(dt);
     if (this.shakeT > 0) { this.shakeT = Math.max(0, this.shakeT - dt); const k = this.shakeT * 0.3; this.camera.position.x += (Math.random() - 0.5) * k; this.camera.position.y += (Math.random() - 0.5) * k; }
     this.renderer.render(this.scene, this.camera);
+    if (this.shotWaiters.length) {
+      const waiters = this.shotWaiters; this.shotWaiters = [];
+      // toBlob copies the drawing buffer now, before the browser shows (and clears) it
+      this.canvas.toBlob((b) => waiters.forEach((w) => w(b)), 'image/png');
+    }
     this.trackFps(dt);
   }
 
-  /** Design §6: if the 3 s average drops under 25 fps, shrink view distance by one (min 2). */
+  /** The player's chosen view distance; automatic lowering never goes back above it. */
+  viewTarget = 4;
+  private goodFor = 0;
+  /** Design §6 plus recovery: under 25 fps (3 s average) view shrinks by one; 10 s at 50+ fps grows it back towards the setting. */
   private trackFps(dt: number) {
     const a = this.fpsAcc; a.t += dt; a.frames++;
     if (a.t >= 3) {
       this.fps = a.frames / a.t;
-      if (this.fps < 25 && this.world.manager.viewDist > 2) this.world.manager.setViewDistance(this.world.manager.viewDist - 1);
+      const m = this.world.manager;
+      const r = nextViewDist(this.fps, m.viewDist, this.viewTarget, this.goodFor, a.t);
+      this.goodFor = r.goodFor;
+      if (r.view !== m.viewDist) m.setViewDistance(r.view);
       a.t = 0; a.frames = 0;
     }
   }
+
 }

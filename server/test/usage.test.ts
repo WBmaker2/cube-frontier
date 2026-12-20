@@ -2,7 +2,7 @@ import { Usage, DEFAULT_USAGE_CFG, type UsageStore } from '../src/lobby/usage';
 import { handleRequest, addRoute } from '../src/index';
 import { apiRoute } from '../src/api';
 import { refusals } from './wsRefusal';
-import { S } from '../../shared/src/protocol';
+import { S, PROTOCOL_VERSION } from '../../shared/src/protocol';
 
 const day = (d: string) => Date.parse(d + 'Z');
 function store(): UsageStore { let v: string | null = null; return { load: () => v, save: (s) => { v = s; } }; }
@@ -53,7 +53,7 @@ test('when blocked, new websocket joins get QUOTA (players already inside are un
     WORLD: { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response('upgraded') }) },
   };
   refusals.length = 0;
-  await handleRequest(new Request('https://api/ws/0123456789abcdef?token=x', { headers: { Upgrade: 'websocket', Origin: 'https://me.github.io' } }), e);
+  await handleRequest(new Request(`https://api/ws/0123456789abcdef?token=x&v=${PROTOCOL_VERSION}`, { headers: { Upgrade: 'websocket', Origin: 'https://me.github.io' } }), e);
   expect(refusals[0].sent).toEqual([{ t: S.Error, code: 'QUOTA' }]);
 });
 
