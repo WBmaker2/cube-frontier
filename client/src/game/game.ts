@@ -1,13 +1,14 @@
 import { sfx } from '../audio';
 import * as THREE from 'three';
-import { Block, BLOCKS } from '@shared/blocks';
+import { Block, BLOCKS, materialOf } from '@shared/blocks';
 import { WorldView } from './worldView';
 import { ViewModel, tilePixelsFrom } from '../render/viewModel';
 import { PlayerController, EYE } from '../player/controller';
 import { Input, type InputMode, type Action } from '../player/input';
 import { skyFor } from '../render/sky';
 import { SkyDecor } from '../render/skyDecor';
-import { averageTiles, atlasPixels, type AtlasMeta } from '../render/atlas';
+import { Particles, cellColor } from '../render/particles';
+import { averageTiles, atlasPixels, makeTileLookup, type AtlasMeta } from '../render/atlas';
 
 export interface GameBackend {
   /** Called when the player finishes mining a block. */
@@ -101,12 +102,12 @@ export class Game {
     this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist, avg, opts.template);
     this.viewModel = new ViewModel(tilePixelsFrom(px, opts.atlas.meta), opts.atlas.meta.tile);
     this.viewTarget = opts.viewDist;
-    this.scene.add(this.world.meshes.group, this.overlay, this.skyDecor.group);
+    this.scene.add(this.world.meshes.group, this.overlay, this.skyDecor.group, this.particles.mesh);
     this.highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)), new THREE.LineBasicMaterial({ color: 0xece3c8, transparent: true, opacity: 0.7 }));
     this.highlight.visible = false;
     this.scene.add(this.highlight);
     this.player = new PlayerController(opts.spawn, this.camera, this.world.store, {
-      breakBlock: (x, y, z) => { const was = this.world.store.get(x, y, z); this.backend.breakBlock(x, y, z); sfx.block('break', was); },
+      breakBlock: (x, y, z) => { const was = this.world.store.get(x, y, z); this.backend.breakBlock(x, y, z); sfx.block('break', was); this.crumbs([x + 0.5, y + 0.5, z + 0.5], materialOf(was), 8); },
       placeBlock: (x, y, z, f, b) => { this.backend.placeBlock(x, y, z, f, b); sfx.block('place', b); },
       heldItem: () => this.backend.heldItem(),
       use: (x, y, z) => this.backend.use?.(x, y, z) ?? false,
@@ -166,7 +167,16 @@ export class Game {
   /** Clouds and crumbs; turned off in settings on slow computers. */
   effects = true;
   readonly skyDecor = new SkyDecor();
-  setEffects(on: boolean) { this.effects = on; this.skyDecor.setClouds(on); }
+  readonly particles = new Particles();
+  private daylight = 1;
+  setEffects(on: boolean) { this.effects = on; this.skyDecor.setClouds(on); this.particles.setEnabled(on); }
+  /** Crumbs in the colour of a block (its top tile) or an item (its icon), dimmed at night. */
+  crumbs(pos: readonly [number, number, number], thing: number | THREE.Color, count: number) {
+    const meta = this.opts.atlas.meta;
+    const color = typeof thing !== 'number' ? thing.clone()
+      : cellColor(this.tileAvg, meta.size / meta.tile, thing < 256 ? makeTileLookup(meta)(thing as Block, 2) : meta.tiles[`item_${thing}`] ?? meta.tiles['missing'] ?? [0, 0]);
+    this.particles.burst(pos, color.multiplyScalar(Math.max(0.35, this.daylight)), count);
+  }
   private shakeT = 0;
   /** Short camera shake when hurt (can be turned off in settings). */
   shake() { if (this.shakeEnabled) this.shakeT = 0.25; }
@@ -187,6 +197,7 @@ export class Game {
     this.world.dispose();
     this.viewModel.dispose();
     this.skyDecor.dispose();
+    this.particles.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose?.();
@@ -244,6 +255,8 @@ export class Game {
     const far = underwater ? 12 : this.world.manager.viewDist * 16;
     this.scene.background = fogColor;
     this.world.meshes.setEnvironment(sky.daylight, fogColor, far);
+    this.daylight = underwater ? 0.5 : sky.daylight;
+    this.particles.update(dt * 1000);
     this.skyDecor.group.visible = !underwater;
     if (!underwater) this.skyDecor.update(this.camera.position, tod.phase, tod.t, performance.now(), sky.color, sky.daylight);
     this.backend.tick(this, dt);

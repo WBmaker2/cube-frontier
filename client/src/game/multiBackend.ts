@@ -116,7 +116,12 @@ export class MultiBackend implements GameBackend {
     if (this.game.world.store.get(x, y, z) === Block.SoulChest) { this.net.send({ t: C.Use, x, y, z, slot: this.selected }); return true; }
     if (this.game.world.store.get(x, y, z) === Block.BerryBush && !this.spectator && !this.paused) { this.net.send({ t: C.Use, x, y, z, slot: this.selected }); sfx.block('break', Block.Leaves); return true; }
     const held = this.heldItem();
-    if (held != null && ITEMS[held]?.food) { this.net.send({ t: C.Eat, slot: this.selected }); sfx.play('eat'); return true; }
+    if (held != null && ITEMS[held]?.food) {
+      this.net.send({ t: C.Eat, slot: this.selected }); sfx.play('eat');
+      const cam = this.game.camera, d = new THREE.Vector3(); cam.getWorldDirection(d);
+      this.game.crumbs([cam.position.x + d.x * 0.4, cam.position.y - 0.15 + d.y * 0.4, cam.position.z + d.z * 0.4], held, 4);
+      return true;
+    }
     return false;
   }
   respawn() { this.net.send({ t: C.Respawn }); }
@@ -178,6 +183,7 @@ export class MultiBackend implements GameBackend {
     const hit = mob && (!pl || mob.dist <= pl.dist) ? { ...mob, kind: 1 } : pl ? { ...pl, kind: 0 } : null;
     if (!hit) return false;
     this.net.send({ t: C.Attack, target: hit.id, kind: hit.kind, slot: this.selected });
+    game.crumbs([o[0] + d[0] * hit.dist, o[1] + d[1] * hit.dist, o[2] + d[2] * hit.dist], new THREE.Color(0xffffff), 4);
     return true;
   }
   dispose() { this.net.close(); this.signs.dispose(); }
