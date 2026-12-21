@@ -3,6 +3,7 @@ import { Interp } from '../net/interp';
 import { MOBS, type Mob } from '@shared/mobs';
 import type { MobPose } from '@shared/protocol';
 import { makeMobModel } from './mobModels';
+import { applyMobAnim, disposeMobModel, hurtTint, mobAnim } from './mobAnim';
 
 /** Original avatar: rounded "explorer" built from boxes, with a teal coat and amber scarf; colour varies per player. */
 export function makeAvatar(colorSeed: number): THREE.Group {
@@ -93,26 +94,34 @@ const MOB_STALE_MS = 2000;
 /** Server-driven creatures with interpolation; only the 30 nearest are drawn. */
 export class RemoteMobs {
   readonly group = new THREE.Group();
-  private mobs = new Map<number, { obj: THREE.Group; interp: Interp; kind: Mob; seen: number; pos: [number, number, number] }>();
+  private mobs = new Map<number, { obj: THREE.Group; interp: Interp; kind: Mob; seen: number; pos: [number, number, number]; hp: number; hitAt: number; speed: number; at: number }>();
   push(now: number, list: MobPose[]) {
     for (const m of list) {
       let e = this.mobs.get(m.id);
       if (!e || e.kind !== m.kind) {
-        if (e) this.group.remove(e.obj);
+        if (e) { this.group.remove(e.obj); disposeMobModel(e.obj); }
         const obj = makeMobModel(m.kind); obj.userData.id = m.id; obj.visible = false;
         this.group.add(obj);
-        e = { obj, interp: new Interp(), kind: m.kind, seen: now, pos: [m.x, m.y, m.z] };
+        e = { obj, interp: new Interp(), kind: m.kind, seen: now, pos: [m.x, m.y, m.z], hp: m.hp, hitAt: -Infinity, speed: 0, at: now };
         this.mobs.set(m.id, e);
       }
-      e.seen = now; e.interp.push(now, m);
+      if (m.hp < e.hp) e.hitAt = now; // flash red when hurt
+      e.hp = m.hp; e.seen = now; e.interp.push(now, m);
     }
-    for (const [id, e] of this.mobs) if (now - e.seen >= MOB_STALE_MS) { this.group.remove(e.obj); this.mobs.delete(id); }
+    for (const [id, e] of this.mobs) if (now - e.seen >= MOB_STALE_MS) { this.group.remove(e.obj); disposeMobModel(e.obj); this.mobs.delete(id); }
   }
   update(now: number, cam: [number, number, number]) {
     const order: { e: { obj: THREE.Group; pos: [number, number, number] }; d: number }[] = [];
     for (const e of this.mobs.values()) {
       const p = e.interp.at(now);
-      if (p) { e.pos = [p.x, p.y, p.z]; e.obj.position.set(p.x, p.y, p.z); e.obj.rotation.y = p.yaw; }
+      if (p) {
+        // walking speed from how far it moved since the last frame, smoothed over about 0.2 s
+        const dt = Math.max(1, now - e.at) / 1000;
+        const v = Math.hypot(p.x - e.pos[0], p.z - e.pos[2]) / dt;
+        e.speed += (v - e.speed) * Math.min(1, dt / 0.2); e.at = now;
+        e.pos = [p.x, p.y, p.z]; e.obj.position.set(p.x, p.y, p.z); e.obj.rotation.y = p.yaw;
+        applyMobAnim(e.obj, mobAnim(e.kind, e.speed, now), hurtTint(now - e.hitAt));
+      }
       order.push({ e, d: Math.hypot(e.pos[0] - cam[0], e.pos[1] - cam[1], e.pos[2] - cam[2]) });
     }
     order.sort((a, b) => a.d - b.d);
