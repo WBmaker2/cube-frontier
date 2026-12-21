@@ -118,3 +118,41 @@ test('breaking the ground under a plant takes the plant too', () => {
   expect(w.core.blockAt(X + 2, Y - 1, Z)).toBe(Block.Air);
   expect(w.core.blockAt(X + 2, Y, Z)).toBe(Block.Air);
 });
+
+test('in creative, picking works even with a full palette bag', () => {
+  const w = makeWorld({ mode: 'creative' });
+  installInventory(w.core);
+  const g = installGrowth(w.core);
+  w.core.setBlock(X, Y - 1, Z, Block.MossDirt); w.core.setBlock(X, Y, Z, Block.BerryBush);
+  const a = join(w.core, 'a'); near(w.core, a.conn);
+  const p = player(w.core);
+  p.inventory = p.inventory.map(() => ({ item: Block.Cobble, count: 64 }));
+  a.send({ t: C.Use, x: X, y: Y, z: Z, slot: 0 });
+  expect(w.core.blockAt(X, Y, Z)).toBe(Block.BerryBushBare);
+  expect(g.pending()).toBe(1);
+});
+
+test('a bush broken and replanted waits the full time again', () => {
+  const w = setup();
+  const a = join(w.core, 'a'); near(w.core, a.conn);
+  const p = player(w.core);
+  a.send({ t: C.Use, x: X, y: Y, z: Z, slot: 0 });
+  w.advance(REGROW_MS - 300); // just before the first check would ripen it
+  w.core.setBlock(X, Y, Z, Block.Air);
+  p.inventory[0] = { item: Block.BerryBushBare, count: 1 };
+  a.send({ t: C.BlockReq, op: 1, x: X, y: Y, z: Z, block: Block.BerryBushBare, slot: 0 });
+  tick(w, 3000);
+  expect(w.core.blockAt(X, Y, Z)).toBe(Block.BerryBushBare);
+  expect(w.g.pending()).toBe(1);
+});
+
+test('a broken regrow list does not stop the world from opening', () => {
+  for (const bad of ['{not json', '{"a":1}', '[[1,2,"x",4],null,[600,100,600,5]]']) {
+    const w = makeWorld({ mode: 'survival' });
+    w.persist.setMeta('regrow', bad);
+    expect(() => installGrowth(w.core)).not.toThrow();
+  }
+  const w = makeWorld({ mode: 'survival' });
+  w.persist.setMeta('regrow', '[[1,2,"x",4],[600,100,600,5]]');
+  expect(installGrowth(w.core).pending()).toBe(1);
+});
