@@ -1,5 +1,6 @@
 import { MobSystem, Mob, MAX_MOBS, ACTIVE_RADIUS, type BlockQuery, type PlayerPos } from '../src/world/mobs';
 import { Block } from '../../shared/src/blocks';
+import { MOBS } from '../../shared/src/mobs';
 
 /** Flat world: solid ground at y < 50, air above; optional overrides. */
 function flatWorld(over: Record<string, Block> = {}, light = 0): BlockQuery & { calls: number } {
@@ -101,4 +102,27 @@ test('peaceful worlds (creative) never spawn hostile mobs', () => {
   const m = new MobSystem(3, { peaceful: true });
   for (let i = 0; i < 400; i++) m.spawnTick([player(500, 50, 500)], flatWorld({}, 0), 'night');
   expect(m.all().some((x) => x.kind === Mob.ShadowMossling)).toBe(false);
+});
+
+const ground = (b: Block): BlockQuery => ({ blockAt: (_x, y) => (y < 50 ? b : Block.Air), light: () => 15 });
+const spawned = (seed: number, w: BlockQuery, time: 'day' | 'night', peaceful = false) => {
+  const m = new MobSystem(seed, { peaceful });
+  for (let i = 0; i < 300; i++) m.spawnTick([player(500, 50, 500)], w, time);
+  return new Set(m.all().map((x) => x.kind));
+};
+
+test('each biome ground has its own gentle creature by day', () => {
+  expect(spawned(11, ground(Block.FrostSnow), 'day')).toEqual(new Set([Mob.FrostPuff]));
+  expect(spawned(12, ground(Block.RedSandstone), 'day')).toEqual(new Set([Mob.CanyonGecko]));
+  expect(spawned(13, ground(Block.Clay), 'day')).toEqual(new Set([Mob.MarshToad]));
+});
+
+test('marsh toads also come out at night, even in worlds without monsters', () => {
+  const dark: BlockQuery = { blockAt: (_x, y) => (y < 50 ? Block.Clay : Block.Air), light: () => 0 };
+  expect(spawned(14, dark, 'night', true).has(Mob.MarshToad)).toBe(true);
+  expect(spawned(14, dark, 'night', true).has(Mob.ShadowMossling)).toBe(false);
+});
+
+test('the new creatures are gentle', () => {
+  for (const k of [Mob.FrostPuff, Mob.CanyonGecko, Mob.MarshToad]) expect(MOBS[k]).toMatchObject({ hostile: false, damage: 0 });
 });
