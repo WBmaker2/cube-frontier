@@ -15,11 +15,31 @@ const USE_RANGE = 6;
 const REGEN_MS = 4000; // +1 hp every 4 s while stamina ≥ 6, costs 0.5 stamina
 type SoulChest = { x: number; y: number; z: number; slots: Stack[]; expires: number };
 
+/** Saved soul chests; broken entries and stacks (a hand-edited file) are dropped instead of stopping the world. */
+function loadChests(raw: string | null, now: number): SoulChest[] {
+  let v: unknown;
+  try { v = JSON.parse(raw ?? '[]'); } catch { return []; }
+  if (!Array.isArray(v)) return [];
+  const out: SoulChest[] = [];
+  for (const e of v) {
+    if (!e || typeof e !== 'object' || !inWorld(e.x, e.y, e.z) || ![e.x, e.y, e.z].every(Number.isInteger) || !Array.isArray(e.slots)) continue;
+    const slots: Stack[] = e.slots.filter((s: any) => s && Number.isInteger(s.item) && ITEMS[s.item] && Number.isInteger(s.count) && s.count > 0 && s.count <= 64)
+      .map((s: any) => (s.durability != null && Number.isFinite(s.durability) ? { item: s.item, count: s.count, durability: s.durability } : { item: s.item, count: s.count }));
+    // new saves keep the time left; older ones kept the end time
+    const expires = Number.isFinite(e.left) ? now + Math.min(SOUL_CHEST_MS, Math.max(0, e.left)) : Number.isFinite(e.expires) ? e.expires : now + SOUL_CHEST_MS;
+    out.push({ x: e.x, y: e.y, z: e.z, slots, expires });
+  }
+  return out;
+}
+
 /** Health, stamina, fall/boiling-mud damage, death → soul chest, food, PvP (design §3.5, §4). */
 export function installSurvival(core: WorldCore) {
   const persist = core.persist;
-  const chests: SoulChest[] = JSON.parse(persist.meta('soulChests') ?? '[]');
-  const saveChests = () => persist.setMeta('soulChests', JSON.stringify(chests));
+  const saved = persist.meta('soulChests');
+  const chests = loadChests(saved, core.now);
+  // `left` is what remains of the 10 minutes, so the time does not run while the world is closed
+  const saveChests = () => persist.setMeta('soulChests', JSON.stringify(chests.map((c) => ({ ...c, left: Math.max(0, c.expires - core.now) }))));
+  if (saved != null) saveChests(); // rewrite without anything that was broken
   const lastSent = new WeakMap<PlayerState, string>();
   const regen = new WeakMap<PlayerState, number>();
   const drown = new WeakMap<PlayerState, number>();
@@ -66,6 +86,7 @@ export function installSurvival(core: WorldCore) {
       }
       if (survival()) { p.stats.stamina = Math.max(0, p.stats.stamina - staminaCost('mine')); statsChanged(p); } },
     onDeath: (p) => placeChest(p),
+    onFlush: () => { if (chests.length) saveChests(); },
     onMessage: (p, m) => {
       if (m.t === C.Eat) {
         const s = p.inventory[m.slot]; const food = s ? ITEMS[s.item]?.food : undefined;

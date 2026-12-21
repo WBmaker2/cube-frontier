@@ -8,6 +8,10 @@ export interface ChangeEntry { date: string; title: string; pr?: number; items: 
 export const REPO_URL = 'https://github.com/WBmaker2/cube-frontier';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-21', title: '혼자 하기 영혼 상자 지키기', pr: 12, items: [
+    ['고침', '혼자 하기 월드를 닫았다 다시 열면 영혼 상자 속 물건이 사라지던 문제를 고쳤어요'],
+    ['개선', '영혼 상자의 10분은 월드에 누군가 있을 때만 줄어들어요. 월드를 닫아 둔 동안에는 그대로예요'],
+  ] },
   { date: '2026-12-21', title: '살아 있는 들판', pr: 11, items: [
     ['추가', '바이옴마다 새 생물: 서리숲의 서리솜털새, 붉은 협곡의 노을도마뱀, 버섯 늪의 등불두꺼비(밤에도 나와 늪을 밝혀요)'],
     ['추가', '들딸기 덤불: 오른쪽 클릭으로 열매 2개를 따면 5분 뒤 다시 열려요. 빈 덤불을 캐서 흙에 옮겨 심을 수도 있어요'],
