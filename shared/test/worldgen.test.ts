@@ -66,12 +66,13 @@ test('generation is fast enough (warn only)', () => {
 /** Counts what stands on the ground (h + 1) in land columns of one biome, sampled across the world. */
 function countSurfacePlants(seed: number, biome: Biome, maxColumns = 1500) {
   const c = { columns: 0, tuft: 0, bush: 0, cap: 0 };
-  for (let z = 8; z < 1016 && c.columns < maxColumns; z += 7) for (let x = 8; x < 1016 && c.columns < maxColumns; x += 7) {
+  const subs = new Map<string, Uint8Array>(); // one sub-chunk serves many sampled columns (fast enough for CI)
+  const sub = (cx: number, cy: number, cz: number) => { const k = `${cx},${cy},${cz}`; let v = subs.get(k); if (!v) subs.set(k, (v = generateSub(seed, cx, cy, cz))); return v; };
+  for (let z = 8; z < 1016 && c.columns < maxColumns; z += 3) for (let x = 8; x < 1016 && c.columns < maxColumns; x += 3) {
     if (biomeAt(seed, x, z) !== biome) continue;
     const h = heightAt(seed, x, z);
     if (h <= SEA_LEVEL + 1) continue;
-    const sub = generateSub(seed, x >> 4, (h + 1) >> 4, z >> 4);
-    const b = sub[(((h + 1) & 15) << 8) | ((z & 15) << 4) | (x & 15)];
+    const b = sub(x >> 4, (h + 1) >> 4, z >> 4)[(((h + 1) & 15) << 8) | ((z & 15) << 4) | (x & 15)];
     if (BLOCKS[b]?.solid) continue; // a tree trunk
     c.columns++;
     if (b === Block.GrassTuft) c.tuft++;
