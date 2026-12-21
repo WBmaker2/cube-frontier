@@ -162,6 +162,9 @@ export class Game {
   }
 
   shakeEnabled = true;
+  /** Clouds and crumbs; turned off in settings on slow computers. */
+  effects = true;
+  setEffects(on: boolean) { this.effects = on; }
   private shakeT = 0;
   /** Short camera shake when hurt (can be turned off in settings). */
   shake() { if (this.shakeEnabled) this.shakeT = 0.25; }

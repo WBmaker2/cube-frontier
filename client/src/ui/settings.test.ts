@@ -35,3 +35,10 @@ test('rebinding a key that another action uses unbinds the old action', () => {
 test('there is a colour filter for each colour-blind mode', () => {
   expect(Object.keys(COLOR_FILTERS).sort()).toEqual(['deut', 'prot', 'trit']);
 });
+
+test('old saved settings get effects on; effects off survives save and load', () => {
+  localStorage.setItem('cf-settings', JSON.stringify({ viewDist: 3 }));
+  expect(loadSettings().effects).toBe(true);
+  saveSettings({ ...DEFAULT_SETTINGS, effects: false });
+  expect(loadSettings().effects).toBe(false);
+});

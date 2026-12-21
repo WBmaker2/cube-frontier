@@ -13,10 +13,12 @@ export type Settings = {
   info: InfoMode;
   /** Night monsters in new single-player survival worlds (the open world's own setting is changed in game). */
   monsters: boolean;
+  /** Clouds and crumbs (off for slow computers). */
+  effects: boolean;
 };
 export type InfoMode = 'off' | 'coords' | 'full';
 export const DEFAULT_SETTINGS: Settings = {
-  viewDist: 4, renderScale: 1, sensitivity: 0.0025, inputMode: 'mouse', colorBlind: 'off', shake: true, keys: { ...DEFAULT_KEYS }, touchControls: 'auto', volume: 0.6, info: 'coords', monsters: true,
+  viewDist: 4, renderScale: 1, sensitivity: 0.0025, inputMode: 'mouse', colorBlind: 'off', shake: true, keys: { ...DEFAULT_KEYS }, touchControls: 'auto', volume: 0.6, info: 'coords', monsters: true, effects: true,
 };
 const KEY = 'cf-settings';
 const MODES: InputMode[] = ['mouse', 'touchpad', 'drag'];
@@ -51,6 +53,7 @@ export function loadSettings(): Settings {
     volume: clamp(raw.volume, 0, 1, d.volume),
     info: ['off', 'coords', 'full'].includes(raw.info) ? raw.info : d.info,
     monsters: typeof raw.monsters === 'boolean' ? raw.monsters : d.monsters,
+    effects: typeof raw.effects === 'boolean' ? raw.effects : d.effects,
   };
 }
 export function saveSettings(s: Settings) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage blocked */ } }
@@ -90,6 +93,7 @@ export function applySettings(game: Game, s: Settings) {
   game.world.manager.setViewDistance(s.viewDist);
   game.setRenderScale(s.renderScale);
   game.shakeEnabled = s.shake;
+  game.setEffects(s.effects);
   game.infoMode = s.info;
   sfx.volume = s.volume;
   applyColorFilter(game.canvas, s.colorBlind);
@@ -169,6 +173,7 @@ export function showSettings(ui: HTMLElement, back: () => void, game?: Game) {
     row('화면 조이스틱', select<'auto' | 'on' | 'off'>([['auto', '터치 화면이면 켜기'], ['on', '항상 켜기'], ['off', '끄기']], s.touchControls, (v) => { s.touchControls = v; })),
     row('색 보정', select<ColorBlind>([['off', '끄기'], ['deut', '적록(녹색약)'], ['prot', '적록(적색약)'], ['trit', '청황']], s.colorBlind, (v) => { s.colorBlind = v; })),
     row('맞을 때 화면 흔들림', select<'1' | '0'>([['1', '켜기'], ['0', '끄기']], s.shake ? '1' : '0', (v) => { s.shake = v === '1'; })),
+    row('구름·부스러기 효과', select<'1' | '0'>([['1', '켜기'], ['0', '끄기 (느린 컴퓨터)']], s.effects ? '1' : '0', (v) => { s.effects = v === '1'; })),
     row('화면 정보', select<InfoMode>([['coords', '위치만'], ['full', '위치와 fps'], ['off', '끄기']], s.info, (v) => { s.info = v; })),
     monsterRow(),
     row('효과음 크기', range(0, 1, 0.1, s.volume, (v) => { s.volume = v; }, (v) => `${Math.round(v * 100)}%`)),

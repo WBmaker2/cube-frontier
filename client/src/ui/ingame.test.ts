@@ -5,7 +5,7 @@ function fakeGame(mode: 'mouse' | 'drag') {
   return {
     running: true, onMenu: null as null | ((free: boolean) => void), backend: {},
     input: { enabled: true, mode, keys: {}, sensitivity: 0, requestLock: vi.fn() },
-    world: { manager: { setViewDistance() {} } }, setRenderScale() {}, canvas: document.createElement('canvas'), shakeEnabled: true,
+    world: { manager: { setViewDistance() {} } }, setRenderScale() {}, setEffects() {}, canvas: document.createElement('canvas'), shakeEnabled: true,
   } as any;
 }
 
