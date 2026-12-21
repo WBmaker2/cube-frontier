@@ -49,7 +49,7 @@ export class SkyDecor {
     this.sun = sprite(sunTex, 0xfff0b0, 40);
     this.moon = sprite(moonTex, 0xe6eefc, 26);
     this.clouds = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.cloudMat, MAX_CLOUDS);
-    this.clouds.frustumCulled = false; this.clouds.renderOrder = 2;
+    this.clouds.frustumCulled = false; this.clouds.renderOrder = 0; // before see-through chunks (1): leaves and water draw over far clouds
     this.group.add(this.sun, this.moon, this.clouds);
   }
 
