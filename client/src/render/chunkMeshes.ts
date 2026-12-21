@@ -5,10 +5,11 @@ import type { AtlasMeta } from './atlas';
 const vert = /* glsl */ `
 attribute vec2 tileCell;
 attribute float light;
-varying vec2 vUv; varying vec2 vTile; varying float vSky; varying float vBlock; varying float vFog; varying vec3 vLocal;
+attribute float ao;
+varying vec2 vUv; varying vec2 vTile; varying float vSky; varying float vBlock; varying float vFog; varying vec3 vLocal; varying float vAo;
 uniform float fogFar;
 void main(){
-  vUv = uv; vTile = tileCell; vLocal = position;
+  vUv = uv; vAo = ao / 3.0; vTile = tileCell; vLocal = position;
   vSky = floor(light / 16.0) / 15.0; vBlock = mod(light, 16.0) / 15.0;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   // soft haze that starts early and thickens slowly: distant hills fade instead of ending in a hard line
@@ -22,7 +23,7 @@ const frag = /* glsl */ `
 precision highp float;
 uniform sampler2D atlas; uniform sampler2D atlasAvg; uniform float tiles; uniform float tilePx;
 uniform float daylight; uniform vec3 fogColor; uniform float alphaCut; uniform float hasAvg;
-varying vec2 vUv; varying vec2 vTile; varying float vSky; varying float vBlock; varying float vFog; varying vec3 vLocal;
+varying vec2 vUv; varying vec2 vTile; varying float vSky; varying float vBlock; varying float vFog; varying vec3 vLocal; varying float vAo;
 void main(){
   vec2 uv = (vTile + fract(vUv)) / tiles;
   vec4 c = texture2D(atlas, uv); // textures are uploaded with flipY=false: row 0 = top tile row
@@ -40,6 +41,7 @@ void main(){
   float shade = n.y > 0.5 ? 1.0 : (n.y < -0.5 ? 0.62 : (abs(n.x) > 0.5 ? 0.84 : 0.74));
   float sun = vSky * daylight;
   float l = max(max(sun * mix(1.0, shade, daylight * 0.9 + 0.1), vBlock * mix(1.0, shade, 0.5)), 0.12);
+  l *= mix(mix(0.7, 0.55, daylight), 1.0, vAo);              // corners and creases are a little darker (softer at night)
   gl_FragColor = vec4(mix(c.rgb * l * 0.94, fogColor, vFog), c.a);
 }`;
 
@@ -80,6 +82,7 @@ export class ChunkMeshes {
       g.setAttribute('uv', new THREE.BufferAttribute(md.uvs, 2));
       g.setAttribute('tileCell', new THREE.BufferAttribute(md.tiles, 2));
       g.setAttribute('light', new THREE.BufferAttribute(md.light, 1));
+      g.setAttribute('ao', new THREE.BufferAttribute(md.ao, 1));
       g.setIndex(new THREE.BufferAttribute(md.indices, 1));
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, mat);
