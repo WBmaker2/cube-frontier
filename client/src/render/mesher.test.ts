@@ -67,3 +67,18 @@ test('a step is two boxes', () => {
   const b = empty(); b[idx(5, 5, 5)] = Block.CobbleStair;
   expect(quads(greedyMesh(b, none).opaque)).toBe(12);
 });
+
+test('draws a cross plant as two crossing quads, both sides, in the see-through mesh', () => {
+  const b = empty(); b[idx(3, 3, 3)] = Block.GrassTuft;
+  const { opaque, transparent } = greedyMesh(b, none);
+  expect(quads(transparent)).toBe(4);
+  expect(quads(opaque)).toBe(0);
+  // the planes run corner to corner through the cell
+  const xs = [...transparent.positions].filter((_, i) => i % 3 === 0);
+  expect(Math.min(...xs)).toBe(3); expect(Math.max(...xs)).toBe(4);
+});
+
+test('a plant does not hide the faces of the block under it', () => {
+  const b = empty(); b[idx(3, 3, 3)] = Block.GrassTuft; b[idx(3, 2, 3)] = Block.Dirt;
+  expect(quads(greedyMesh(b, none).opaque)).toBe(6);
+});

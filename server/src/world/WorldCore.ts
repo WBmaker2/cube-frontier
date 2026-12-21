@@ -297,7 +297,7 @@ export class WorldCore {
   private onBlockReq(p: PlayerState, m: Extract<ClientMsg, { t: C.BlockReq }>) {
     const eye: [number, number, number] = [p.pos[0], p.pos[1] + EYE, p.pos[2]];
     const cur = this.inWorldBlock(m.x, m.y, m.z);
-    const v = validateBlockReq(m, eye, cur);
+    const v = validateBlockReq(m, eye, cur, this.inWorldBlock(m.x, m.y - 1, m.z));
     if (!v.ok) return this.reject(p, v.reason, m);
     if (m.op === 0) {
       if (this.hooks.canBreak && !this.hooks.canBreak(p, cur, m.slot)) return this.reject(p, 'TOO_FAST', m);

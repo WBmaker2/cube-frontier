@@ -24,6 +24,14 @@ export function shapeBoxes(b: number): readonly Box[] | null {
   return FULL;
 }
 
+const CROSS_PICK: readonly Box[] = [[0.2, 0, 0.2, 0.8, 0.7, 0.8]];
+/** The boxes a ray aims at: the solid shape, a short box for cross plants, the whole cell for other see-through blocks. */
+export function pickBoxes(b: number): readonly Box[] | null {
+  if (b === Block.Air || b === Block.Water || !BLOCKS[b]) return null;
+  if (BLOCKS[b].shape === 'cross') return CROSS_PICK;
+  return shapeBoxes(b) ?? FULL;
+}
+
 /** Is the point (world coordinates, fractional) inside a solid part of the block `b` at its cell? */
 export function pointInBlock(b: number, x: number, y: number, z: number): boolean {
   const boxes = shapeBoxes(b); if (!boxes) return false;

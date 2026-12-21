@@ -9,9 +9,12 @@ export enum Block {
   // half blocks and steps: these ids are the items (a bottom slab, a step rising toward -z);
   // the other ways they can sit in the world have their own ids from SLAB_TOP_BASE / STAIR_BASE
   CobbleSlab, BirchSlab, MapleSlab, BrickSlab, CobbleStair, BirchStair, MapleStair, BrickStair,
+  // plants (45..60 are the turned slabs and steps)
+  BerryBush = 61, BerryBushBare, MarshCapPlant, GrassTuft,
 }
 
-export type Shape = 'slab' | 'slabTop' | 'stair';
+/** Not a full cube. 'cross' is a plant drawn as two crossing planes: no collision, aimed at by a short box. */
+export type Shape = 'slab' | 'slabTop' | 'stair' | 'cross';
 
 export type ToolKind = 'hammer' | 'axe' | 'shovel';
 export interface BlockDef {
@@ -57,7 +60,7 @@ export const BLOCKS: Record<number, BlockDef> = {
   [Block.SmelterPot]: d('용광항아리', 3.0, 'hammer'),
   [Block.Chest]: d('보관함', 2.0, 'axe'),
   [Block.Glass]: d('유리', 0.4, null, { opaque: false }),
-  [Block.LanternShroom]: d('등불버섯', 0.1, null, { opaque: false, solid: false, light: 13 }),
+  [Block.LanternShroom]: d('등불버섯', 0.1, null, { opaque: false, solid: false, light: 13, shape: 'cross' }),
   [Block.Ladder]: d('사다리', 0.5, 'axe', { opaque: false, solid: false }),
   [Block.Door]: d('문', 1.5, 'axe', { opaque: false }),
   [Block.BoilingMud]: d('끓는 진흙', Infinity, null, { opaque: false, solid: false, light: 8 }),
@@ -74,6 +77,11 @@ export const BLOCKS: Record<number, BlockDef> = {
   [Block.Brick]: d('벽돌', 2.0, 'hammer'),
   // a board with words on it (the text is kept per position by the sign system)
   [Block.Sign]: d('표지판', 1.0, 'axe'),
+  // plants: walk through them; bushes are leafy cubes, the small ones are crosses
+  [Block.BerryBush]: d('들딸기 덤불', 0.3, null, { opaque: false, solid: false }),
+  [Block.BerryBushBare]: d('빈 들딸기 덤불', 0.3, null, { opaque: false, solid: false }),
+  [Block.MarshCapPlant]: d('늪버섯', 0, null, { opaque: false, solid: false, shape: 'cross' }),
+  [Block.GrassTuft]: d('풀 포기', 0, null, { opaque: false, solid: false, shape: 'cross' }),
 };
 
 /** Slab and step materials, in the order of their ids. */
@@ -94,6 +102,16 @@ SHAPED_MATERIALS.forEach(([material, slab, stair], i) => {
   for (let f = 1; f < 4; f++) BLOCKS[STAIR_BASE + i * 3 + f - 1] = { ...base, name: `${m.name} 계단`, shape: 'stair', facing: f, item: stair, drop: stair };
 });
 
+/** A placed block takes the place of these instead of going next to them. */
+export const isReplaceable = (b: number) => b === Block.Air || b === Block.Water || b === Block.GrassTuft;
+const SOIL: Partial<Record<number, Block[]>> = {
+  [Block.BerryBush]: [Block.Dirt, Block.MossDirt, Block.FrostSnow],
+  [Block.BerryBushBare]: [Block.Dirt, Block.MossDirt, Block.FrostSnow],
+  [Block.GrassTuft]: [Block.Dirt, Block.MossDirt],
+  [Block.MarshCapPlant]: [Block.Clay, Block.Dirt, Block.MossDirt],
+};
+/** The ground a plant can be placed on, or null when the block is not a plant. */
+export const plantSoil = (b: number): Block[] | null => SOIL[b] ?? null;
 export const isOpaque = (b: Block) => BLOCKS[b]?.opaque ?? false;
 export const isSolid = (b: Block) => BLOCKS[b]?.solid ?? false;
 export const BLOCK_COUNT = Object.keys(BLOCKS).length;

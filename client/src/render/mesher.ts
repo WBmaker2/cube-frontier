@@ -89,10 +89,19 @@ export function greedyMesh(
       }
     }
   }
-  // half blocks and steps: each box face, skipping faces flush against an opaque neighbour
+  // half blocks, steps and cross plants, skipping faces flush against an opaque neighbour
   for (let y = 0; y < S; y++) for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) {
     const b = blocks[idx(x, y, z)] as Block;
     if (!SHAPED[b]) continue;
+    if (BLOCKS[b].shape === 'cross') { // two planes corner to corner, seen from both sides
+      const t = tileOf(b, 0), l = lightOf(x, y, z);
+      for (const [a0, a1] of [[[x, z], [x + 1, z + 1]], [[x + 1, z], [x, z + 1]]]) {
+        const c = [[a0[0], y, a0[1]], [a1[0], y, a1[1]], [a1[0], y + 1, a1[1]], [a0[0], y + 1, a0[1]]];
+        builders.transparent.quad(c, 1, 1, t, l, false);
+        builders.transparent.quad(c, 1, 1, t, l, true);
+      }
+      continue;
+    }
     const boxes = shapeBoxes(b); if (!boxes) continue;
     for (const q of boxes) for (let f = 0; f < 6; f++) {
       const [dx, dy, dz] = DIRS[f];
