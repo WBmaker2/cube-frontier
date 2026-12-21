@@ -1,5 +1,6 @@
 import { LobbyCore } from '../src/lobby/LobbyCore';
 import { sqlShim } from './sqlShim';
+import { DEFAULT_BANNED } from '../../shared/src/chatFilter';
 
 let seq = 0;
 const mkLobby = () => { const now = { t: 1_000_000 + seq++ * 1000 }; const l = new LobbyCore(sqlShim() as any, () => now.t); l.migrate(); return { l, now }; };
@@ -102,4 +103,26 @@ test('presence reports update the online count shown in lists', async () => {
   const w = (await l.createWorld(o!, 'w', 'survival')) as any;
   l.presence(w.worldId, 3);
   expect(l.listWorlds(o!)[0].online).toBe(3);
+});
+
+test('a banned-word list the admin saved before gets the new defaults once, and keeps the admin\'s own words', () => {
+  const sql = sqlShim() as any;
+  const old = new LobbyCore(sql, () => 1);
+  old.migrate();
+  old.setSetting('bannedWords', JSON.stringify(['바보', '시발']));
+  old.setSetting('bannedDefaultsRev', '1');
+  const l = new LobbyCore(sql, () => 1);
+  l.migrate();
+  const words = l.bannedWords();
+  expect(words.slice(0, 2)).toEqual(['바보', '시발']);
+  for (const w of DEFAULT_BANNED) expect(words).toContain(w);
+  // a default removed after the merge stays removed on the next start
+  l.setSetting('bannedWords', JSON.stringify(words.filter((w) => w !== '존나')));
+  l.migrate();
+  expect(l.bannedWords()).not.toContain('존나');
+});
+
+test('a fresh lobby uses the default banned words', () => {
+  const { l } = mkLobby();
+  expect(l.bannedWords()).toEqual(DEFAULT_BANNED);
 });

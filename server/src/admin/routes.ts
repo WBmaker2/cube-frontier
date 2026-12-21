@@ -3,7 +3,7 @@ import { json } from '../http';
 import type { LobbyCore } from '../lobby/LobbyCore';
 import type { Reports } from '../lobby/reports';
 import type { Usage, UsageCfg } from '../lobby/usage';
-import { checkNickname } from '../../../shared/src/chatFilter';
+import { BANNED_WORDS_MAX, checkNickname } from '../../../shared/src/chatFilter';
 import type { AdminAuth } from './auth';
 
 export const CANDIDATE_DAYS = 60;
@@ -206,7 +206,7 @@ export class AdminService {
         else if (k === 'plan') lobby.setSetting(k, v === 'paid' ? 'paid' : 'free');
         else if (k === 'bannedWords') {
           if (!Array.isArray(v)) return err(400, 'BAD_SETTING');
-          lobby.setSetting(k, JSON.stringify(v.map((x: unknown) => String(x).trim()).filter(Boolean).slice(0, 500)));
+          lobby.setSetting(k, JSON.stringify(v.map((x: unknown) => String(x).trim()).filter(Boolean).slice(0, BANNED_WORDS_MAX)));
         } else {
           const n = Number(v);
           if (!Number.isFinite(n) || n <= 0) return err(400, 'BAD_SETTING');

@@ -1,4 +1,4 @@
-import { checkNickname, containsBanned, DEFAULT_BANNED } from '../../../shared/src/chatFilter';
+import { BANNED_DEFAULTS_REV, BANNED_WORDS_MAX, checkNickname, containsBanned, DEFAULT_BANNED } from '../../../shared/src/chatFilter';
 import { WORDS } from './words';
 
 type Sql = { exec(q: string, ...b: unknown[]): { toArray(): Record<string, unknown>[] } };
@@ -24,6 +24,21 @@ export class LobbyCore {
       CREATE TABLE IF NOT EXISTS members (player TEXT, world TEXT, PRIMARY KEY (player, world));
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS world_bans (world TEXT, player TEXT, PRIMARY KEY (world, player));`);
+    this.mergeDefaultBanned();
+  }
+
+  /** A list the admin already saved does not see new default words by itself: once per BANNED_DEFAULTS_REV the
+   *  defaults are added to it (words the admin added stay; a default the admin removes later stays removed). */
+  private mergeDefaultBanned() {
+    if (Number(this.setting('bannedDefaultsRev') || 0) >= BANNED_DEFAULTS_REV) return;
+    const saved = this.sql.exec('SELECT value FROM settings WHERE key = ?', 'bannedWords').toArray()[0];
+    if (saved) {
+      let list: string[] = [];
+      try { const v = JSON.parse(String(saved.value)); if (Array.isArray(v)) list = v.map(String); } catch { /* broken list: start from the defaults */ }
+      for (const w of DEFAULT_BANNED) if (!list.includes(w)) list.push(w);
+      this.setSetting('bannedWords', JSON.stringify(list.slice(0, BANNED_WORDS_MAX)));
+    }
+    this.setSetting('bannedDefaultsRev', String(BANNED_DEFAULTS_REV));
   }
 
   setting(k: string): string { const r = this.sql.exec('SELECT value FROM settings WHERE key = ?', k).toArray()[0]; return r ? String(r.value) : DEFAULTS[k] ?? ''; }
