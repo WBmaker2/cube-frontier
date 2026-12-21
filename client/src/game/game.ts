@@ -6,6 +6,7 @@ import { ViewModel, tilePixelsFrom } from '../render/viewModel';
 import { PlayerController, EYE } from '../player/controller';
 import { Input, type InputMode, type Action } from '../player/input';
 import { skyFor } from '../render/sky';
+import { SkyDecor } from '../render/skyDecor';
 import { averageTiles, atlasPixels, type AtlasMeta } from '../render/atlas';
 
 export interface GameBackend {
@@ -100,7 +101,7 @@ export class Game {
     this.world = new WorldView(opts.seed, tex, opts.atlas.meta, opts.viewDist, avg, opts.template);
     this.viewModel = new ViewModel(tilePixelsFrom(px, opts.atlas.meta), opts.atlas.meta.tile);
     this.viewTarget = opts.viewDist;
-    this.scene.add(this.world.meshes.group, this.overlay);
+    this.scene.add(this.world.meshes.group, this.overlay, this.skyDecor.group);
     this.highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)), new THREE.LineBasicMaterial({ color: 0xece3c8, transparent: true, opacity: 0.7 }));
     this.highlight.visible = false;
     this.scene.add(this.highlight);
@@ -164,7 +165,8 @@ export class Game {
   shakeEnabled = true;
   /** Clouds and crumbs; turned off in settings on slow computers. */
   effects = true;
-  setEffects(on: boolean) { this.effects = on; }
+  readonly skyDecor = new SkyDecor();
+  setEffects(on: boolean) { this.effects = on; this.skyDecor.setClouds(on); }
   private shakeT = 0;
   /** Short camera shake when hurt (can be turned off in settings). */
   shake() { if (this.shakeEnabled) this.shakeT = 0.25; }
@@ -184,6 +186,7 @@ export class Game {
     window.removeEventListener('resize', this.onResize);
     this.world.dispose();
     this.viewModel.dispose();
+    this.skyDecor.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose?.();
@@ -230,9 +233,9 @@ export class Game {
     if (tgt) {
       // a half block gets a half-height outline
       const shape = BLOCKS[this.world.store.get(tgt.hit[0], tgt.hit[1], tgt.hit[2])]?.shape;
-      const half = shape === 'slab' || shape === 'slabTop';
-      this.highlight.scale.set(1, half ? 0.5 : 1, 1);
-      this.highlight.position.set(tgt.hit[0] + 0.5, tgt.hit[1] + (shape === 'slab' ? 0.25 : shape === 'slabTop' ? 0.75 : 0.5), tgt.hit[2] + 0.5);
+      const half = shape === 'slab' || shape === 'slabTop', plant = shape === 'cross';
+      this.highlight.scale.set(plant ? 0.6 : 1, half ? 0.5 : plant ? 0.7 : 1, plant ? 0.6 : 1);
+      this.highlight.position.set(tgt.hit[0] + 0.5, tgt.hit[1] + (shape === 'slab' ? 0.25 : shape === 'slabTop' ? 0.75 : plant ? 0.35 : 0.5), tgt.hit[2] + 0.5);
     }
     const tod = this.backend.timeOfDay();
     const sky = skyFor(tod.phase, tod.t);
@@ -241,6 +244,8 @@ export class Game {
     const far = underwater ? 12 : this.world.manager.viewDist * 16;
     this.scene.background = fogColor;
     this.world.meshes.setEnvironment(sky.daylight, fogColor, far);
+    this.skyDecor.group.visible = !underwater;
+    if (!underwater) this.skyDecor.update(this.camera.position, tod.phase, tod.t, performance.now(), sky.color, sky.daylight);
     this.backend.tick(this, dt);
     this.bodySounds();
     this.onFrame(dt);

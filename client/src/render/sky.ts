@@ -14,3 +14,8 @@ export function skyFor(phase: 'day' | 'night', t: number): { color: THREE.Color;
   const k = Math.min(1, edge / 0.1);
   return { color: DUSK.clone().lerp(NIGHT, k), daylight: 0.35 - 0.23 * k };
 }
+
+/** Where the sun (by day) or moon (by night) is on its arc: 0 = east horizon, π/2 = overhead, π = west; the night adds π. */
+export function celestialAngle(phase: 'day' | 'night', t: number): number {
+  return (phase === 'day' ? 0 : Math.PI) + t * Math.PI;
+}
