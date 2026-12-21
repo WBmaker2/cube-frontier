@@ -12,6 +12,6 @@ self.onmessage = (e: MessageEvent<Req>) => {
   const light = makeLightFn(blocks, neighbors, cy, heights);
   const m = greedyMesh(blocks, neighbors, light, lookup ?? undefined);
   const t: Transferable[] = [];
-  for (const md of [m.opaque, m.transparent]) t.push(md.positions.buffer, md.uvs.buffer, md.tiles.buffer, md.light.buffer, md.indices.buffer);
+  for (const md of [m.opaque, m.transparent]) t.push(md.positions.buffer, md.uvs.buffer, md.tiles.buffer, md.light.buffer, md.ao.buffer, md.indices.buffer);
   (self as unknown as Worker).postMessage({ id, ...m }, t);
 };

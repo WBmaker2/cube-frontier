@@ -162,9 +162,13 @@ export class MobSystem {
     const ground = w.blockAt(x, y - 1, z);
     const roll = this.rnd();
     if (y < 40 && light <= 7) return roll < 0.6 ? Mob.StoneShell : null;
+    if (time === 'night' && ground === Block.Clay && roll < 0.3) return Mob.MarshToad; // marsh nights glow with toads
     if (time === 'night' && light <= 7) return roll < 0.55 ? Mob.ShadowMossling : roll < 0.7 ? Mob.FireflySpirit : null;
     if (time === 'night') return roll < 0.2 ? Mob.FireflySpirit : null;
     if (ground === Block.MossDirt) return roll < 0.5 ? Mob.FluffSheep : roll < 0.85 ? Mob.HopRabbit : null;
+    if (ground === Block.FrostSnow) return roll < 0.5 ? Mob.FrostPuff : null;
+    if (ground === Block.RedSandstone) return roll < 0.4 ? Mob.CanyonGecko : null;
+    if (ground === Block.Clay) return roll < 0.5 ? Mob.MarshToad : null;
     return null;
   }
 }

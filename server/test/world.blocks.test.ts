@@ -99,3 +99,25 @@ test('generated terrain matches the shared generator', () => {
   const g = generateSub(42, 32, 2, 32);
   expect(core.blockAt(512, 32, 512)).toBe(g[0]);
 });
+
+test('placing on a grass tuft replaces it', () => {
+  const { core } = makeWorld();
+  const a = join(core, 'a');
+  core.teleport(a.conn.id, [600.5, 120, 600.5]);
+  core.setBlock(601, 120, 602, Block.Dirt);
+  core.setBlock(601, 121, 602, Block.GrassTuft);
+  a.send({ t: C.BlockReq, op: 1, x: 601, y: 121, z: 602, block: Block.Glass, slot: 0 });
+  expect(core.blockAt(601, 121, 602)).toBe(Block.Glass);
+});
+
+test('a bare berry bush only goes on soil', () => {
+  const { core } = makeWorld();
+  const a = join(core, 'a');
+  core.teleport(a.conn.id, [600.5, 120, 600.5]);
+  core.setBlock(601, 120, 602, Block.Sand);
+  a.send({ t: C.BlockReq, op: 1, x: 601, y: 121, z: 602, block: Block.BerryBushBare, slot: 0 });
+  expect(core.lastRejection).toBe('BAD_BLOCK');
+  core.setBlock(601, 120, 602, Block.MossDirt);
+  a.send({ t: C.BlockReq, op: 1, x: 601, y: 121, z: 602, block: Block.BerryBushBare, slot: 0 });
+  expect(core.blockAt(601, 121, 602)).toBe(Block.BerryBushBare);
+});

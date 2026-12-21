@@ -1,4 +1,4 @@
-import { emptyInventory, addItem, removeItem, moveSlot, countItem, INV_SIZE, HOTBAR, maxStack } from '../src/inventory';
+import { emptyInventory, addItem, removeItem, moveSlot, countItem, INV_SIZE, HOTBAR, maxStack, blockDrop } from '../src/inventory';
 import { Block } from '../src/blocks';
 import { ItemId, toolItem, Tier } from '../src/items';
 
@@ -47,4 +47,11 @@ test('moveSlot swaps, or merges same items up to the stack limit', () => {
   expect(inv.slots[7]).toEqual({ item: Block.Dirt, count: 6 });
   moveSlot(inv, 99, 0); moveSlot(inv, -1, 0); // ignored
   expect(inv.slots[0]?.count).toBe(64);
+});
+
+test('plants: grass tufts drop nothing, marsh caps drop a cap, bushes drop a bare bush to replant', () => {
+  expect(blockDrop(Block.GrassTuft)).toBeNull();
+  expect(blockDrop(Block.MarshCapPlant)).toEqual({ item: ItemId.MarshCap, count: 1 });
+  expect(blockDrop(Block.BerryBush)).toEqual({ item: Block.BerryBushBare, count: 1 });
+  expect(blockDrop(Block.BerryBushBare)).toEqual({ item: Block.BerryBushBare, count: 1 });
 });

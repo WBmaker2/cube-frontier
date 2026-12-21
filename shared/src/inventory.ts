@@ -87,7 +87,9 @@ export function wearTool(inv: Inventory, slot: number): boolean {
 
 export function blockDrop(b: Block): { item: number; count: number } | null {
   switch (b) {
-    case Block.Air: case Block.Water: case Block.BoilingMud: case Block.Deepstone: case Block.SoulChest: case Block.Leaves: return null;
+    case Block.Air: case Block.Water: case Block.BoilingMud: case Block.Deepstone: case Block.SoulChest: case Block.Leaves: case Block.GrassTuft: return null;
+    case Block.MarshCapPlant: return { item: ItemId.MarshCap, count: 1 };
+    case Block.BerryBush: return { item: Block.BerryBushBare, count: 1 }; // pick the berries first (use)
     case Block.Greystone: return { item: Block.Cobble, count: 1 };
     case Block.MossDirt: return { item: Block.Dirt, count: 1 };
     case Block.Glowstone: return { item: ItemId.GlowDust, count: 2 };

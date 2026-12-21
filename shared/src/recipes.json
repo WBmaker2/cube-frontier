@@ -950,5 +950,55 @@
    }
   ],
   "station": "anvil"
+ },
+ {
+  "id": "roast_cap",
+  "out": {
+   "item": 268,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 267,
+    "count": 1
+   }
+  ],
+  "station": "smelter"
+ },
+ {
+  "id": "roast_egg",
+  "out": {
+   "item": 270,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 269,
+    "count": 1
+   }
+  ],
+  "station": "smelter"
+ },
+ {
+  "id": "skewer",
+  "out": {
+   "item": 271,
+   "count": 1
+  },
+  "in": [
+   {
+    "item": 256,
+    "count": 1
+   },
+   {
+    "item": 263,
+    "count": 1
+   },
+   {
+    "item": 266,
+    "count": 2
+   }
+  ],
+  "station": "hand"
  }
 ]

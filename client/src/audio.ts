@@ -136,6 +136,9 @@ export class Sfx {
         case Mob.ShadowMossling: this.tone(ctx, out, t, 'sawtooth', 95 * r * h, 70 * r * h, 0.4, 0.18); this.noiseHit(ctx, out, t, 'lowpass', 300, 0.4, 0.15); break;
         case Mob.StoneShell: this.noiseHit(ctx, out, t, 'bandpass', 600 * r, 0.18, 0.35, 1.5); this.tone(ctx, out, t, 'square', 80 * h, 60 * h, 0.15, 0.1); break;
         case Mob.FireflySpirit: [1568, 2093].forEach((f, i) => this.tone(ctx, out, t + i * 0.08, 'sine', f * r * h, f * r * h, 0.15, 0.08)); break;
+        case Mob.FrostPuff: for (let i = 0; i < 3; i++) this.tone(ctx, out, t + i * 0.09, 'sine', 2400 * r * h, 2800 * r * h, 0.05, 0.1); break; // three chirps
+        case Mob.CanyonGecko: for (let i = 0; i < 2; i++) this.noiseHit(ctx, out, t + i * 0.07, 'highpass', 2500 * r, 0.03, 0.3, 1); break; // two clicks
+        case Mob.MarshToad: this.tone(ctx, out, t, 'square', 180 * r * h, 140 * r * h, 0.22, 0.08); this.tone(ctx, out, t + 0.25, 'square', 170 * r * h, 130 * r * h, 0.18, 0.06); break; // a low croak
       }
     } catch { /* audio is optional */ }
   }

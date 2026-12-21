@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { Block, BLOCKS } from '@shared/blocks';
+import { Block, BLOCKS, isReplaceable } from '@shared/blocks';
 import { inWorld } from '@shared/coords';
 import { mineTimeMs } from '@shared/items';
 import { newBody, stepPhysics, type PlayerBody, type MoveInput } from './physics';
 import { raycast, type RayHit } from './raycast';
-import { placedBlock, shapeBoxes } from '@shared/shapes';
+import { pickBoxes, placedBlock, shapeBoxes } from '@shared/shapes';
 
 export interface BlockWorld { get(x: number, y: number, z: number): Block }
 export interface BlockActions {
@@ -66,7 +66,7 @@ export class PlayerController {
     this.target = raycast([x, y + EYE, z], [dir.x, dir.y, dir.z], 5, (bx, by, bz) => {
       const b = this.world.get(bx, by, bz);
       if (b === Block.Air || b === Block.Water) return false;
-      return BLOCKS[b]?.shape ? shapeBoxes(b) : true; // half blocks and steps are aimed at by their real shape
+      return BLOCKS[b]?.shape ? pickBoxes(b) : true; // half blocks, steps and plants are aimed at by their real shape
     });
     if (this.ghost) this.target = null;
     this.updateMining(dt);
@@ -104,7 +104,9 @@ export class PlayerController {
     if (!this.target) return;
     const [x, y, z] = this.target.hit, [fx, fy, fz] = this.target.face;
     if (this.actions.use?.(x, y, z)) return;
-    const px = x + fx, py = y + fy, pz = z + fz;
+    // a grass tuft gives way: the block goes where the tuft was
+    const into = isReplaceable(this.world.get(x, y, z));
+    const px = into ? x : x + fx, py = into ? y : y + fy, pz = into ? z : z + fz;
     if (!inWorld(px, py, pz)) return;
     const held = this.actions.heldItem();
     const block = held != null && held < 256 ? placedBlock(held, this.target.face, this.target.point[1] - py, this.yaw) : held ?? 0;

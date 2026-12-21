@@ -9,7 +9,9 @@ import { Block, BLOCKS, placeItem } from '../../../shared/src/blocks';
 export const STARTER_KIT = [toolItem('hammer', Tier.Wood), toolItem('axe', Tier.Wood), toolItem('shovel', Tier.Wood), daggerItem(Tier.Wood)];
 const CREATIVE_HOTBAR = [Block.MossDirt, Block.Greystone, Block.SilverBirchPlank, Block.RedMaplePlank, Block.Glass, Block.Wool, Block.LanternShroom, Block.Cobble];
 /** Never in the creative bag: not placeable, or ore veins and the (decorative) chest, so the 36-slot bag holds everything else. */
-const NOT_IN_PALETTE = new Set<number>([Block.Air, Block.Water, Block.BoilingMud, Block.Deepstone, Block.SoulChest, Block.CopperVein, Block.IronVein, Block.SapphireVein, Block.Chest]);
+const NOT_IN_PALETTE = new Set<number>([Block.Air, Block.Water, Block.BoilingMud, Block.Deepstone, Block.SoulChest, Block.CopperVein, Block.IronVein, Block.SapphireVein, Block.Chest,
+  // plants grow in the world; the 36-slot creative bag has no room for them
+  Block.BerryBush, Block.BerryBushBare, Block.MarshCapPlant, Block.GrassTuft]);
 /** Everything a creative builder can place; what is not on the hotbar waits in the bag (move it with E). */
 export const CREATIVE_PALETTE: Block[] = (Object.keys(BLOCKS).map(Number) as Block[]).filter((b) => !NOT_IN_PALETTE.has(b) && BLOCKS[b].item == null);
 const MINE_MARGIN = 0.8;

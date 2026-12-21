@@ -1,6 +1,6 @@
 import { Sfx, materialSound, distanceGain, type SfxName, type BlockSound } from './audio';
 import { Block } from '@shared/blocks';
-import { Mob } from '@shared/mobs';
+import { ALL_MOBS } from '@shared/mobs';
 
 function fakeCtx() {
   const made: string[] = [];
@@ -42,7 +42,7 @@ test('every material and creature has its own synthesised sound', () => {
   const sfx = new Sfx(() => ctx, () => (t += 1000));
   const blocks = [Block.Greystone, Block.SilverBirchPlank, Block.Dirt, Block.Sand, Block.FrostSnow, Block.Leaves, Block.Glass, Block.Wool, Block.Water];
   for (const k of ['break', 'place', 'step', 'dig'] as BlockSound[]) for (const b of blocks) sfx.block(k, b);
-  for (const m of [Mob.FluffSheep, Mob.HopRabbit, Mob.ShadowMossling, Mob.StoneShell, Mob.FireflySpirit]) { sfx.mob(m); sfx.mob(m, 1, true); }
+  for (const m of ALL_MOBS) { sfx.mob(m); sfx.mob(m, 1, true); }
   for (const n of ['splash', 'land', 'eat', 'chime', 'fanfare', 'open'] as SfxName[]) sfx.play(n);
   expect(ctx.made.filter((k: string) => k === 'filter').length).toBeGreaterThan(20);
   expect(ctx.made.filter((k: string) => k === 'osc').length).toBeGreaterThan(20);
@@ -63,4 +63,12 @@ test('footsteps are throttled so they never pile up', () => {
   sfx.block('step', Block.Greystone); const one = ctx.made.length;
   sfx.block('step', Block.Greystone);
   expect(ctx.made.length).toBe(one);
+});
+
+test('every creature kind makes a sound of its own', () => {
+  for (const m of ALL_MOBS) {
+    const ctx = fakeCtx(); let t = 0;
+    new Sfx(() => ctx, () => (t += 1000)).mob(m);
+    expect(ctx.made.filter((k: string) => k === 'osc' || k === 'src').length, `mob ${m}`).toBeGreaterThan(0);
+  }
 });

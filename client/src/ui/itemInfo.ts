@@ -10,7 +10,7 @@ export function itemInfo(s: Stack | null): string {
   const def = ITEMS[s.item];
   const name = def?.name ?? BLOCKS[s.item as Block]?.name ?? '알 수 없는 물건';
   const parts = [s.count > 1 ? `${name} ${s.count}개` : name];
-  if (def?.food) parts.push(`먹으면 기력 +${def.food}`);
+  if (def?.food) parts.push(`먹으면 기력 +${def.food}${def.heal ? ` · 체력 +${def.heal}` : ''}`);
   if (def?.tool) parts.push(`${KIND_USE[def.tool.kind] ?? ''}${s.durability != null ? ` · 내구도 ${s.durability}/${def.tool.durability}` : ''}`);
   else if (s.item < 256) parts.push('놓을 수 있는 블록');
   return parts.join(' · ');

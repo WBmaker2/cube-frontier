@@ -57,6 +57,21 @@ function treeAt(seed: number, x: number, z: number, b: Biome): { log: Block; hei
   return { log: b === Biome.FrostForest ? Block.RedMapleLog : Block.SilverBirchLog, height: 4 + Math.floor(hash3(seed, x, 31, z) * 3) };
 }
 
+/** What grows on the ground of a land column (the trunk of a tree is put over it later). */
+function surfacePlant(seed: number, x: number, z: number, b: Biome): Block {
+  switch (b) {
+    case Biome.MushroomMarsh:
+      if (hash3(seed, x, 555, z) < 0.03) return Block.LanternShroom;
+      return hash3(seed, x, 777, z) < 0.03 ? Block.MarshCapPlant : Block.Air;
+    case Biome.MossPlains:
+      if (hash3(seed, x, 888, z) < 0.004) return Block.BerryBush;
+      return hash3(seed, x, 999, z) < 0.08 ? Block.GrassTuft : Block.Air;
+    case Biome.FrostForest:
+      return hash3(seed, x, 888, z) < 0.004 ? Block.BerryBush : Block.Air;
+    default: return Block.Air;
+  }
+}
+
 /** World shapes: generated landscape, or flat ground for lessons. */
 export type Template = 'natural' | 'flat';
 /** Top (grass) layer of a flat world. */
@@ -111,8 +126,8 @@ export function generateSub(seed: number, cx: number, cy: number, cz: number, te
         }
       } else if (y <= SEA_LEVEL) {
         b = Block.Water;
-      } else if (y === h + 1 && biome === Biome.MushroomMarsh && h > SEA_LEVEL && hash3(seed, x, 555, z) < 0.03) {
-        b = Block.LanternShroom;
+      } else if (y === h + 1 && h > SEA_LEVEL + 1) {
+        b = surfacePlant(seed, x, z, biome);
       }
       out[i] = b;
     }

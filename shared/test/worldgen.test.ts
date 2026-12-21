@@ -62,3 +62,41 @@ test('generation is fast enough (warn only)', () => {
   const per = (performance.now() - t) / 20;
   if (per > 5) console.warn(`generateSub ${per.toFixed(1)}ms > 5ms budget`);
 });
+
+/** Counts what stands on the ground (h + 1) in land columns of one biome, sampled across the world. */
+function countSurfacePlants(seed: number, biome: Biome, maxColumns = 1500) {
+  const c = { columns: 0, tuft: 0, bush: 0, cap: 0 };
+  for (let z = 8; z < 1016 && c.columns < maxColumns; z += 7) for (let x = 8; x < 1016 && c.columns < maxColumns; x += 7) {
+    if (biomeAt(seed, x, z) !== biome) continue;
+    const h = heightAt(seed, x, z);
+    if (h <= SEA_LEVEL + 1) continue;
+    const sub = generateSub(seed, x >> 4, (h + 1) >> 4, z >> 4);
+    const b = sub[(((h + 1) & 15) << 8) | ((z & 15) << 4) | (x & 15)];
+    if (BLOCKS[b]?.solid) continue; // a tree trunk
+    c.columns++;
+    if (b === Block.GrassTuft) c.tuft++;
+    if (b === Block.BerryBush) c.bush++;
+    if (b === Block.MarshCapPlant) c.cap++;
+  }
+  return c;
+}
+
+test('moss plains grow grass tufts and a few berry bushes', () => {
+  const c = countSurfacePlants(42, Biome.MossPlains);
+  expect(c.columns).toBeGreaterThan(500);
+  expect(c.tuft / c.columns).toBeGreaterThan(0.05);
+  expect(c.tuft / c.columns).toBeLessThan(0.11);
+  expect(c.bush).toBeGreaterThan(0);
+});
+
+test('marshes grow marsh caps; frost forests grow bushes but no grass', () => {
+  const m = countSurfacePlants(42, Biome.MushroomMarsh);
+  expect(m.cap / Math.max(1, m.columns)).toBeGreaterThan(0.01);
+  const f = countSurfacePlants(42, Biome.FrostForest);
+  expect(f.tuft).toBe(0);
+});
+
+test('flat worlds have no plants', () => {
+  const s = generateSub(42, 32, 2, 32, 'flat');
+  expect(s.some((b) => b === Block.GrassTuft || b === Block.BerryBush)).toBe(false);
+});

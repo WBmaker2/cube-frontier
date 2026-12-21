@@ -92,3 +92,17 @@
 | tiles/wool_green.png | 스크립트로 기존 타일에서 파생 (tiles/wool.png를 초록으로 물들임) | 없음 (자체 제작) | — | 2026-12-20 | Claude |
 | tiles/brick.png | 스크립트로 기존 타일에서 파생 (tiles/cobble.png 결을 바탕으로 벽돌 줄무늬를 그림) | 없음 (자체 제작) | — | 2026-12-20 | Claude |
 | tiles/sign.png | 스크립트로 기존 타일에서 파생 (tiles/birch_plank.png에 테두리와 글줄 무늬를 그림) | 없음 (자체 제작) | — | 2026-12-20 | Claude |
+| tiles/berry_bush.png | 스크립트로 만듦 (tools/derive-tiles.py: tiles/leaves.png에 들딸기 열매 점을 그림) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/berry_bush_bare.png | 스크립트로 만듦 (tools/derive-tiles.py: tiles/leaves.png를 어둡게 바꿈) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/lantern_shroom_cut.png | 스크립트로 만듦 (tools/derive-tiles.py: tiles/lantern_shroom.png의 어두운 배경을 투명하게 오려 냄) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/marsh_cap.png | 스크립트로 만듦 (tools/derive-tiles.py: 늪버섯 모양을 코드로 그림) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/grass_tuft.png | 스크립트로 만듦 (tools/derive-tiles.py: 풀잎 모양을 코드로 그림) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/item_266.png | 스크립트로 만듦 (tools/derive-tiles.py: 들딸기 아이콘을 코드로 그림) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/item_267.png | 스크립트로 만듦 (tools/derive-tiles.py: 늪버섯 갓 아이콘을 코드로 그림) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/item_268.png | 스크립트로 만듦 (tools/derive-tiles.py: 구운 늪버섯 아이콘을 코드로 그림) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/item_269.png | 스크립트로 만듦 (tools/derive-tiles.py: 서리알 아이콘을 코드로 그림) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/item_270.png | 스크립트로 만듦 (tools/derive-tiles.py: 구운 서리알 아이콘을 코드로 그림(서리알 색 변환)) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/item_271.png | 스크립트로 만듦 (tools/derive-tiles.py: 모둠 꼬치 아이콘을 코드로 그림) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/mob_6.png | 스크립트로 만듦 (tools/derive-tiles.py: 서리솜털새 깃털 무늬를 코드로 그림) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/mob_7.png | 스크립트로 만듦 (tools/derive-tiles.py: 노을도마뱀 비늘 무늬를 코드로 그림) | 없음 (자체 제작) | — | 2026-12-21 | Claude |
+| tiles/mob_8.png | 스크립트로 만듦 (tools/derive-tiles.py: 등불두꺼비 돌기 무늬를 코드로 그림) | 없음 (자체 제작) | — | 2026-12-21 | Claude |

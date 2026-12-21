@@ -1,10 +1,14 @@
 import { RECIPES, type Recipe, type Station } from '@shared/recipes';
-import { ITEMS } from '@shared/items';
+import { ITEMS, ItemId } from '@shared/items';
 import { MOBS } from '@shared/mobs';
 import type { HelpSection } from './helpPanel';
 
 const STATION_AT: Record<Station, string> = { hand: '어디서나', anvil: '공방 모루 옆', smelter: '용광항아리 옆', altar: '수정 제단 옆' };
 const name = (item: number) => ITEMS[item]?.name ?? '?';
+/** 을/를 after a Korean word, by whether its last syllable has a final consonant. */
+export const objParticle = (word: string) => { const c = word.charCodeAt(word.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? '을' : '를'; };
+/** Foods that come from plants or creatures without a recipe or a drop table entry. */
+const FOUND: Record<number, string> = { [ItemId.Berry]: '들딸기 덤불에서 따요', [ItemId.MarshCap]: '버섯 늪의 늪버섯을 캐요' };
 
 /** Recipes grouped by what they make; ones that differ only in the wood are folded into "은빛자작 판자/붉은단풍 판자". */
 function byOutput(list: Recipe[]): Recipe[][] {
@@ -54,13 +58,21 @@ export function foodGuide(eat: string): HelpSection[] {
   const foods = Object.entries(ITEMS).filter(([, d]) => d.food).map(([id, d]) => ({ id: Number(id), ...d }));
   const sources = (item: number) => Object.values(MOBS).filter((m) => m.drops.some(([d]) => d === item)).map((m) => m.name);
   return [
-    { title: '먹는 법', rows: [['먹기', `음식을 핫바에 두고 고른 뒤 ${eat} 먹어요. 기력(노란 막대)이 채워져요`], ['체력', '기력이 6 이상이면 체력이 4초마다 1씩 다시 차요']] },
+    { title: '먹는 법', rows: [['먹기', `음식을 핫바에 두고 고른 뒤 ${eat} 먹어요. 기력(노란 막대)이 채워지고, 요리 몇 가지는 체력도 채워요`], ['체력', '기력이 6 이상이면 체력이 4초마다 1씩 다시 차요']] },
     { title: '음식과 기력', rows: foods.map((f) => {
       const from = sources(f.id);
-      const cook = RECIPES.filter((r) => r.out.item === f.id).map((r) => r.in.map((i) => name(i.item)).join(' + '));
-      const how = from.length ? `${from.join('·')}에게서 얻어요` : cook.length ? `${[...new Set(cook)].join(' 또는 ')}를 용광항아리 옆에서 구워요` : '';
-      return [f.name, `기력 +${f.food}${how ? ` · ${how}` : ''}`] as [string, string];
+      const cooked = RECIPES.filter((r) => r.out.item === f.id);
+      const inputs = [...new Set(cooked.map((r) => r.in.map((i) => name(i.item)).join(' + ')))].join(' 또는 ');
+      const how = FOUND[f.id] ?? (from.length ? `${from.join('·')}에게서 얻어요`
+        : !cooked.length ? ''
+        : cooked[0].station === 'smelter' ? `${inputs}${objParticle(inputs)} 용광항아리 옆에서 구워요`
+        : `${inputs}${objParticle(inputs)} 모아 만들어요 (${STATION_AT[cooked[0].station]})`);
+      return [f.name, `기력 +${f.food}${f.heal ? ` · 체력 +${f.heal}` : ''}${how ? ` · ${how}` : ''}`] as [string, string];
     }) },
-    { title: '팁', rows: [['구워 먹기', '날고기보다 구운 고기가 훨씬 배불러요(+6)'], ['생물', '껑충토끼와 뭉치양은 낮에 이끼흙 풀밭에 나타나요. 단검이 있으면 쉽게 잡아요']] },
+    { title: '팁', rows: [
+      ['구워 먹기', '날것보다 구운 음식이 훨씬 배불러요. 모둠 꼬치는 기력과 체력을 함께 채워요'],
+      ['생물', '껑충토끼와 뭉치양은 낮에 이끼흙 풀밭에 나타나요. 단검이 있으면 쉽게 잡아요'],
+      ['서리알', '서리솜털새가 떨어뜨려요. 날로는 못 먹고 구워야 해요'],
+    ] },
   ];
 }

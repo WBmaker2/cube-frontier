@@ -22,7 +22,11 @@ export const BLOCK_TILES: Partial<Record<Block, [string, string, string]>> = {
   [Block.SmelterPot]: ['smelter_top', 'smelter_side', 'cobble'],
   [Block.Chest]: ['chest_top', 'chest_side', 'chest_top'],
   [Block.Glass]: ['glass', 'glass', 'glass'],
-  [Block.LanternShroom]: ['lantern_shroom', 'lantern_shroom', 'lantern_shroom'],
+  [Block.BerryBush]: ['berry_bush', 'berry_bush', 'berry_bush'],
+  [Block.BerryBushBare]: ['berry_bush_bare', 'berry_bush_bare', 'berry_bush_bare'],
+  [Block.MarshCapPlant]: ['marsh_cap', 'marsh_cap', 'marsh_cap'],
+  [Block.GrassTuft]: ['grass_tuft', 'grass_tuft', 'grass_tuft'],
+  [Block.LanternShroom]: ['lantern_shroom_cut', 'lantern_shroom_cut', 'lantern_shroom_cut'], // cut out of its backdrop: drawn as a cross plant
   [Block.Ladder]: ['ladder', 'ladder', 'ladder'],
   [Block.Door]: ['door', 'door', 'door'],
   [Block.BoilingMud]: ['boiling_mud', 'boiling_mud', 'boiling_mud'],
