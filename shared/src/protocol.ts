@@ -7,7 +7,7 @@ export type ErrorCode = 'WORLD_FULL' | 'BAD_INVITE' | 'BANNED' | 'MAINTENANCE' |
  * Bump whenever a message is added or its layout changes. The client sends it as `v=` when joining;
  * a tab still running an older build is refused with OUTDATED and asked to reload.
  */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 /** Longest sign text, in characters. */
 export const SIGN_MAX = 40;
 /** Query string that joins a world: token plus protocol version. */

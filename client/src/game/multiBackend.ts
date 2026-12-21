@@ -110,10 +110,11 @@ export class MultiBackend implements GameBackend {
     this.game.world.store.set(x, y, z, block as Block);
     if (item === Block.Sign) this.listeners.signEdit?.(x, y, z, ''); // a new sign asks for its words
   }
-  /** Right-click: open a soul chest, rewrite a sign, or eat the held food. */
+  /** Right-click: open a soul chest, pick berries, rewrite a sign, or eat the held food. */
   use(x: number, y: number, z: number) {
     if (this.game.world.store.get(x, y, z) === Block.Sign && !this.spectator && !this.paused) { this.listeners.signEdit?.(x, y, z, this.signs.textAt(x, y, z)); return true; }
     if (this.game.world.store.get(x, y, z) === Block.SoulChest) { this.net.send({ t: C.Use, x, y, z, slot: this.selected }); return true; }
+    if (this.game.world.store.get(x, y, z) === Block.BerryBush && !this.spectator && !this.paused) { this.net.send({ t: C.Use, x, y, z, slot: this.selected }); sfx.block('break', Block.Leaves); return true; }
     const held = this.heldItem();
     if (held != null && ITEMS[held]?.food) { this.net.send({ t: C.Eat, slot: this.selected }); sfx.play('eat'); return true; }
     return false;

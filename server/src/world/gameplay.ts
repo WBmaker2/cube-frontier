@@ -7,6 +7,7 @@ import { installClassroom } from './classroomSystem';
 import { installJournal } from './journalSystem';
 import { installGoal } from './goalSystem';
 import { installSigns } from './signSystem';
+import { installGrowth } from './growthSystem';
 import { DEFAULT_BANNED } from '../../../shared/src/chatFilter';
 
 const SETTINGS_REFRESH_MS = 5 * 60_000;
@@ -23,6 +24,7 @@ export interface WorldServices {
 export function installGameplay(core: WorldCore, ctx: { services: () => WorldServices; worldId: string }) {
   installInventory(core);
   installSurvival(core);
+  installGrowth(core);
   const mobs = installMobs(core);
   const journal = installJournal(core, mobs);
   const goal = installGoal(core, { onDone: (p) => journal.unlock(p, 'together') });

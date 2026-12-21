@@ -55,7 +55,7 @@ export class WorldCore {
     onBlockBroken?: (p: PlayerState, x: number, y: number, z: number, b: Block, slot: number) => void;
     canBreak?: (p: PlayerState, b: Block, slot: number) => boolean;
     canPlace?: (p: PlayerState, block: number, slot: number) => boolean;
-    onPlaced?: (p: PlayerState, block: number, slot: number) => void;
+    onPlaced?: (p: PlayerState, block: number, slot: number, x?: number, y?: number, z?: number) => void;
     onJoin?: (p: PlayerState) => void;
     onTick?: () => void;
     /** Runs just before blocks are written to storage (every 30 s and when the last player leaves). */
@@ -74,7 +74,7 @@ export class WorldCore {
       canPlace: both('canPlace') ? (p, b, s) => prev.canPlace!(p, b, s) && h.canPlace!(p, b, s) : prev.canPlace ?? h.canPlace,
       canBreak: both('canBreak') ? (p, b, s) => prev.canBreak!(p, b, s) && h.canBreak!(p, b, s) : prev.canBreak ?? h.canBreak,
       onBlockBroken: both('onBlockBroken') ? (...a) => { prev.onBlockBroken!(...a); h.onBlockBroken!(...a); } : prev.onBlockBroken ?? h.onBlockBroken,
-      onPlaced: both('onPlaced') ? (...a) => { prev.onPlaced!(...a); h.onPlaced!(...a); } : prev.onPlaced ?? h.onPlaced,
+      onPlaced: both('onPlaced') ? (...a: [PlayerState, number, number, number?, number?, number?]) => { prev.onPlaced!(...a); h.onPlaced!(...a); } : prev.onPlaced ?? h.onPlaced,
       onJoin: both('onJoin') ? (p) => { prev.onJoin!(p); h.onJoin!(p); } : prev.onJoin ?? h.onJoin,
       onTick: both('onTick') ? () => { prev.onTick!(); h.onTick!(); } : prev.onTick ?? h.onTick,
       onFlush: both('onFlush') ? () => { prev.onFlush!(); h.onFlush!(); } : prev.onFlush ?? h.onFlush,
@@ -306,7 +306,7 @@ export class WorldCore {
     } else {
       if (this.hooks.canPlace && !this.hooks.canPlace(p, m.block, m.slot)) return this.reject(p, 'NO_ITEM', m);
       this.setBlock(m.x, m.y, m.z, m.block as Block);
-      this.hooks.onPlaced?.(p, m.block, m.slot);
+      this.hooks.onPlaced?.(p, m.block, m.slot, m.x, m.y, m.z);
     }
     this.lastRejection = null;
   }
