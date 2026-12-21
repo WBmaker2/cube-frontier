@@ -5,6 +5,7 @@ export type ItemIdT = number;
 export enum Tier { Wood = 1, Greystone, Copper, Iron, Sapphire }
 export enum ItemId {
   Stick = 256, CopperIngot, IronIngot, Sapphire, Fleece, RabbitMeat, SheepMeat, RoastMeat, ShellShard, GlowDust,
+  Berry, MarshCap, RoastCap, FrostEgg, RoastEgg, Skewer,
   // tools: 300 + kindIndex*10 + tier ; daggers 340 + tier
 }
 const TOOL_BASE = 300;
@@ -12,7 +13,7 @@ const KINDS: ToolKind[] = ['hammer', 'axe', 'shovel'];
 const TIER_NAMES = ['', '나무', '회암', '구리', '철', '청옥'];
 const KIND_NAMES: Record<ToolKind, string> = { hammer: '파쇄망치', axe: '벌목도끼', shovel: '흙삽' };
 
-export interface ItemDef { name: string; stack: number; tool?: { kind: ToolKind | 'dagger'; tier: Tier; durability: number }; food?: number; block?: Block }
+export interface ItemDef { name: string; stack: number; tool?: { kind: ToolKind | 'dagger'; tier: Tier; durability: number }; food?: number; /** health restored when eaten */ heal?: number; block?: Block }
 
 export function toolItem(kind: ToolKind, tier: Tier): number { return TOOL_BASE + KINDS.indexOf(kind) * 10 + tier; }
 export function daggerItem(tier: Tier): number { return 340 + tier; }
@@ -34,6 +35,12 @@ Object.assign(ITEMS, {
   [ItemId.RoastMeat]: { name: '구운 고기', stack: 32, food: 6 },
   [ItemId.ShellShard]: { name: '등딱지 조각', stack: 64 },
   [ItemId.GlowDust]: { name: '반딧가루', stack: 64 },
+  [ItemId.Berry]: { name: '들딸기', stack: 32, food: 2 },
+  [ItemId.MarshCap]: { name: '늪버섯 갓', stack: 32, food: 1 },
+  [ItemId.RoastCap]: { name: '구운 늪버섯', stack: 32, food: 4 },
+  [ItemId.FrostEgg]: { name: '서리알', stack: 16 },
+  [ItemId.RoastEgg]: { name: '구운 서리알', stack: 16, food: 4, heal: 1 },
+  [ItemId.Skewer]: { name: '모둠 꼬치', stack: 16, food: 8, heal: 2 },
 });
 const DURABILITY = [0, 60, 130, 200, 260, 900];
 for (const kind of KINDS)

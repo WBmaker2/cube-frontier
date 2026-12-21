@@ -5,6 +5,7 @@ import { installInventory } from '../src/world/inventorySystem';
 import { installSurvival, SOUL_CHEST_MS } from '../src/world/survivalSystem';
 import { countItem } from '../../shared/src/inventory';
 import { MOVE_SPRINT } from '../../shared/src/survival';
+import { ItemId } from '../../shared/src/items';
 
 function setup(pvp = false) {
   const w = makeWorld({ mode: 'survival', pvp });
@@ -157,4 +158,36 @@ test('holding breath: 10 s of air under water, then 1 hp per second; air comes b
   for (let y = 60; y <= 63; y++) w.core.setBlock(500, y, 500, Block.Air);
   tick(w, 5_000);
   expect(a.conn.last(S.Stats)?.air).toBe(10);
+});
+
+test('eating a skewer restores stamina and health', () => {
+  const w = setup();
+  const a = join(w.core, 'a');
+  const p = player(w.core);
+  p.stats = { hp: 5, stamina: 1 };
+  p.inventory[0] = { item: ItemId.Skewer, count: 1 };
+  a.send({ t: C.Eat, slot: 0 });
+  expect(p.stats).toEqual({ hp: 7, stamina: 9 });
+  expect(p.inventory[0]).toBeNull();
+});
+
+test('health from food stops at the maximum', () => {
+  const w = setup();
+  const a = join(w.core, 'a');
+  const p = player(w.core);
+  p.stats = { hp: 10, stamina: 2 };
+  p.inventory[0] = { item: ItemId.RoastEgg, count: 1 };
+  a.send({ t: C.Eat, slot: 0 });
+  expect(p.stats).toEqual({ hp: 10, stamina: 6 });
+});
+
+test('a raw frost egg cannot be eaten', () => {
+  const w = setup();
+  const a = join(w.core, 'a');
+  const p = player(w.core);
+  p.stats = { hp: 5, stamina: 1 };
+  p.inventory[0] = { item: ItemId.FrostEgg, count: 1 };
+  a.send({ t: C.Eat, slot: 0 });
+  expect(p.stats).toEqual({ hp: 5, stamina: 1 });
+  expect(p.inventory[0]).toEqual({ item: ItemId.FrostEgg, count: 1 });
 });

@@ -70,7 +70,9 @@ export function installSurvival(core: WorldCore) {
       if (m.t === C.Eat) {
         const s = p.inventory[m.slot]; const food = s ? ITEMS[s.item]?.food : undefined;
         if (s && food && takeFromSlot({ slots: p.inventory }, m.slot, s.item)) {
-          p.stats.stamina = Math.min(MAX_STAMINA, p.stats.stamina + food); sendInv(core, p); statsChanged(p);
+          p.stats.stamina = Math.min(MAX_STAMINA, p.stats.stamina + food);
+          p.stats.hp = Math.min(MAX_HP, p.stats.hp + (ITEMS[s.item]?.heal ?? 0));
+          sendInv(core, p); statsChanged(p);
         }
         return true;
       }
